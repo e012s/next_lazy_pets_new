@@ -1,19 +1,20 @@
 "use client";
 
-import { wallet } from "@/service/mock/wallet";
-import { money } from "@/lib/format";
+import { useWallet } from "@/hooks/useWallet";
+import { walletMoney } from "@/service/wallet/walletApi";
 import { navigate } from "@/lib/navigation";
 
 const balanceLabelClass = "text-chip font-bold text-brand";
 
 export function BalanceBar({ showTopUp = true }) {
+  const { data } = useWallet();
   const amount = (
     <button
       type="button"
       onClick={() => navigate("/balance")}
       className="text-[22px] font-bold leading-none text-brand"
     >
-      {money(wallet.balance)}
+      {data ? walletMoney(data.available) : "—"}
     </button>
   );
 

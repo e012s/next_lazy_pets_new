@@ -3,14 +3,15 @@
 import { useSearchParams } from "next/navigation";
 import { Screen } from "@/components/Screen";
 import WalletPay from "@/pages/wallet/WalletPay";
-import { parseTopUp } from "@/service/mock/wallet";
 
 export default function WalletPayScreen() {
   const searchParams = useSearchParams();
-  const topup = parseTopUp(searchParams.get("amount"), searchParams.get("promo"));
+  const parsed = Number(searchParams.get("amount"));
+  const amount = Number.isFinite(parsed) ? parsed : 0;
+  /* 優惠碼 has no backend API yet: never any bonus. */
   return (
     <Screen title="付款方式" backHref="/balance/topup">
-      <WalletPay amount={topup.amount} bonus={topup.bonus} promoCode={topup.promoCode} />
+      <WalletPay amount={amount} bonus={0} />
     </Screen>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 import { iconSrc } from "@/icons/sources";
 
-import { useMemo } from "react";
-import { mockTopUpTransaction } from "@/service/mock/wallet";
+import { useWallet } from "@/hooks/useWallet";
+import { walletMoney } from "@/service/wallet/walletApi";
 import { money } from "@/lib/format";
 import { navigate } from "@/lib/navigation";
 
@@ -18,11 +18,14 @@ function ReceiptRow({ label, value }) {
 }
 
 export default function WalletSuccess({
-  amount = 300,
-  nextBalance = 470,
-  paymentLabel = "信用卡 •••• 4242",
+  amount = 0,
+  available = null,
+  trxno = "",
+  paymentLabel = "信用卡",
+  time = "",
 }) {
-  const { time, id } = useMemo(() => mockTopUpTransaction(), []);
+  const { data } = useWallet({ auto: false });
+  const nextBalance = data?.available ?? available;
 
   return (
     <div className="bg-[#f9fafc] px-[15px] pb-8 pt-[30px]">
@@ -39,13 +42,13 @@ export default function WalletSuccess({
       <section className="mt-6 rounded-[10px] border border-[#c8cbcf] bg-white px-5 pt-5">
         <div className="flex flex-col gap-3">
           <ReceiptRow label="付款方式" value={paymentLabel} />
-          <ReceiptRow label="交易時間" value={time} />
-          <ReceiptRow label="交易編號" value={id} />
+          <ReceiptRow label="交易時間" value={time || "—"} />
+          <ReceiptRow label="交易編號" value={trxno || "—"} />
         </div>
         <div className="mt-3 flex items-center justify-between border-t border-[#eef1f4] pt-[22px] pb-[13px]">
           <span className="text-[14px] font-bold leading-[21px] text-[#4d5257]">目前餘額</span>
           <span className="text-[28px] font-bold leading-[33px] text-brand">
-            {money(nextBalance)}
+            {nextBalance == null ? "—" : walletMoney(nextBalance)}
           </span>
         </div>
       </section>

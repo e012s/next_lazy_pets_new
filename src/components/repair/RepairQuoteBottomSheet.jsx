@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { repairJob } from "@/service/mock/repair";
-import { wallet } from "@/service/mock/wallet";
+import { loadWallet, useWallet } from "@/hooks/useWallet";
 import { formatVisitSchedule, parseAmountInput } from "@/lib/format";
 import { bumpEndTime } from "@/components/repair/TimeScrollWheels";
 import { useRepairQuote } from "./RepairQuoteProvider";
@@ -39,20 +39,29 @@ export function RepairQuoteBottomSheet() {
   const formScrollRef = useRef(null);
 
   const job = repairJob;
-  const balance = demoLowBalance ? 10 : wallet.balance;
+  /* Mounted app-wide: only fetch the wallet when the sheet opens (see effect below). */
+  const { data: walletData } = useWallet({ auto: false });
+  /** 維修報價前檢查「可用餘額」(available = balance − hold)。 */
+  const balance = demoLowBalance ? 10 : walletData?.available ?? 0;
   const { lowBalanceOpen, sent, submittedQuote, error } = sheet;
 
   const patchForm = (patch) => setForm((prev) => ({ ...prev, ...patch }));
   const patchSheet = (patch) => setSheet((prev) => ({ ...prev, ...patch }));
 
+  /* Reset the form whenever the sheet opens / closes (adjusted during render, not in an effect). */
+  const [prevOpen, setPrevOpen] = useState(open);
+  if (prevOpen !== open) {
+    setPrevOpen(open);
+    if (open) setForm(initialForm());
+    setSheet(initialSheet());
+  }
+
   useEffect(() => {
     if (!open) {
       setDemoLowBalance(false);
-      setSheet(initialSheet());
       return;
     }
-    setForm(initialForm());
-    setSheet(initialSheet());
+    loadWallet();
   }, [open, setDemoLowBalance]);
 
   useEffect(() => {

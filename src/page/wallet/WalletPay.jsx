@@ -1,8 +1,10 @@
 "use client";
 import { iconSrc } from "@/icons/sources";
 
-import { useMemo, useState } from "react";
-import { formatSuccessPaymentLabel, paymentMethods, wallet } from "@/service/mock/wallet";
+import { useState } from "react";
+import { paymentMethods } from "@/service/mock/wallet";
+import { formatReceiptTime, thirdPartyWalletTopUp, walletMoney } from "@/service/wallet/walletApi";
+import { applyWalletNumbers, loadWallet, useWallet } from "@/hooks/useWallet";
 import { money } from "@/lib/format";
 import { navigate } from "@/lib/navigation";
 import { RegisteredData, useNeedsRegistration } from "@/components/RegisteredData";
@@ -10,22 +12,21 @@ import { AddCreditCardSheet } from "./AddCreditCardSheet";
 
 const defaultMethodId = paymentMethods[0]?.id ?? "";
 
-export default function WalletPay({ amount = 300, bonus = 0, promoCode = "" }) {
+export default function WalletPay({ amount = 300, bonus = 0 }) {
+  const { data } = useWallet();
   const [methods, setMethods] = useState(() => [...paymentMethods]);
   const [method, setMethod] = useState(defaultMethodId);
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
   const [addCardOpen, setAddCardOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const nextBalance = useMemo(
-    () => wallet.balance + amount + bonus,
-    [amount, bonus],
-  );
-
-  const promoQuery = bonus > 0 && promoCode ? encodeURIComponent(promoCode) : "0";
+  const nextBalance = (data?.available ?? 0) + amount + bonus;
+  const amountValid = !data || data.topUpOptions.includes(amount);
   const needsRegistration = useNeedsRegistration();
 
-  function confirmPay() {
+  async function confirmPay() {
+    if (submitting) return;
     if (!methods.some((item) => item.id === method)) {
       setError("請選擇付款方式。");
       return;
@@ -34,9 +35,40 @@ export default function WalletPay({ amount = 300, bonus = 0, promoCode = "" }) {
       setError("請先同意儲值金條款。");
       return;
     }
+    if (!amountValid) {
+      setError("增值金額無效，請返回重新選擇。");
+      return;
+    }
     const picked = methods.find((item) => item.id === method);
-    const payQuery = encodeURIComponent(formatSuccessPaymentLabel(picked));
-    navigate(`/balance/success?amount=${amount}&promo=${promoQuery}&pay=${payQuery}`);
+    /* Only cards added via 新增信用卡 (Braintree Drop-in) carry a nonce the API can charge. */
+    if (!picked.nonce) {
+      setError(
+        picked.id === "card"
+          ? "請先「新增信用卡」以完成付款。"
+          : `暫未支援${picked.label}付款，請使用信用卡。`,
+      );
+      return;
+    }
+    setSubmitting(true);
+    const res = await thirdPartyWalletTopUp({ amount, paymentMethodNonce: picked.nonce });
+    if (!res.ok) {
+      setSubmitting(false);
+      setError(res.message);
+      /* A nonce is single-use: drop the card so the user adds it again. */
+      setMethods((current) => current.filter((item) => item.id !== picked.id));
+      setMethod(defaultMethodId);
+      return;
+    }
+    applyWalletNumbers(res.data);
+    loadWallet({ force: true });
+    const query = new URLSearchParams({
+      amount: String(res.data.amount),
+      available: String(res.data.available),
+      trxno: res.data.trxno,
+      pay: picked.detail || picked.label,
+      at: formatReceiptTime(new Date()),
+    });
+    navigate(`/balance/success?${query.toString()}`, "replace");
   }
 
   function handleCardAdded(next) {
@@ -58,7 +90,7 @@ export default function WalletPay({ amount = 300, bonus = 0, promoCode = "" }) {
               </span>
             </div>
             <p className="text-[13px] text-[#797979]">
-              增值後餘額 {money(nextBalance)}
+              增值後餘額 {walletMoney(nextBalance)}
             </p>
           </section>
 
@@ -155,7 +187,7 @@ export default function WalletPay({ amount = 300, bonus = 0, promoCode = "" }) {
 
       <footer className="mt-auto bg-[#f9fafc] px-5 pb-5 pt-2">
         {needsRegistration ? null : (
-          <button type="button" onClick={confirmPay} className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand text-[16px] font-bold text-white transition active:bg-brand-active">
+          <button type="button" onClick={confirmPay} disabled={submitting} className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand text-[16px] font-bold text-white transition active:bg-brand-active disabled:opacity-50">
             確認付款 {money(amount)}
           </button>
         )}

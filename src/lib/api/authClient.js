@@ -1,5 +1,6 @@
 import { isCapacitorApp } from "@/lib/api/capacitorApp";
 import { clearAuthStorage, saveToken } from "@/lib/preferences";
+import { resetWalletCache } from "@/hooks/useWallet";
 
 export async function persistWorkspaceTokenFromVerify(result) {
   if (!isCapacitorApp() || !result?.status) return;
@@ -19,4 +20,5 @@ export async function clientLogout() {
     }).catch(() => {});
   }
   await clearAuthStorage();
+  resetWalletCache();
 }

@@ -47,7 +47,6 @@ export function useMinimumLoading(active, minMs = MIN_LOADING_MS) {
   return visible;
 }
 
-/** Wait so a loading spell is at least `minMs` before navigate / teardown. */
 export function ensureMinLoadingMs(startedAt, minMs = MIN_LOADING_MS) {
   if (startedAt == null) return Promise.resolve();
   const remaining = minMs - (Date.now() - startedAt);

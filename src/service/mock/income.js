@@ -98,72 +98,6 @@ export const incomeSummary = {
 };
 export const INCOME_STATEMENT_SAMPLE_PDF = "/samples/income-statement-sample.pdf";
 
-export const historyMonths = [
-    {
-        id: "2026-10",
-        title: "2026年10月",
-        subtitle: "收入 $2,864 • 儲值金 +$300 / -$30",
-        statement: "Lazy Pets 10月專家結單（預覽，未產生 PDF）\n收入 $2,864\n儲值金 +$300 / -$30\n9月服務酬勞已於 2026/10/07 以 FPS 過數",
-        rows: [
-            {
-                id: "h-oct-q1",
-                kind: "wallet",
-                icon: "doc",
-                title: "報價費 • 冷氣清洗",
-                meta: "儲值金 • 10/12 14:20",
-                amount: -30,
-            },
-            {
-                id: "h-oct-pay",
-                kind: "income",
-                icon: "payout",
-                title: "收入發放 • 9月服務酬勞",
-                meta: "收入 • 10/07 FPS 過數 • 12 單",
-                amount: 2864,
-            },
-            {
-                id: "h-oct-top",
-                kind: "wallet",
-                icon: "topup",
-                title: "增值 • 信用卡",
-                meta: "儲值金 • 10/03 12:30",
-                amount: 300,
-            },
-        ],
-    },
-    {
-        id: "2026-09",
-        title: "2026年9月",
-        subtitle: "收入 $3,120 • 儲值金 -$90",
-        statement: "Lazy Pets 9月專家結單（預覽，未產生 PDF）\n收入 $3,120\n儲值金 -$90\n8月服務酬勞已於 2026/09/07 以 FPS 過數",
-        rows: [
-            {
-                id: "h-sep-q1",
-                kind: "wallet",
-                icon: "doc",
-                title: "報價費 • 冷氣更換",
-                meta: "儲值金 • 09/23 10:12",
-                amount: -30,
-            },
-            {
-                id: "h-sep-q2",
-                kind: "wallet",
-                icon: "doc",
-                title: "報價費 • 更換食水喉",
-                meta: "儲值金 • 09/10 18:40",
-                amount: -30,
-            },
-            {
-                id: "h-sep-pay",
-                kind: "income",
-                icon: "payout",
-                title: "收入發放 • 8月服務酬勞",
-                meta: "收入 • 09/07 FPS 過數 • 14 單",
-                amount: 3120,
-            },
-        ],
-    },
-];
 export function getIncome(id) {
     return incomeRecords.find((record) => record.id === id);
 }
@@ -171,9 +105,6 @@ export function donePayoutTotal() {
     return incomeRecords
         .filter((record) => record.status === "done")
         .reduce((sum, record) => sum + record.payout, 0);
-}
-export function featuredIncomeRecords() {
-    return incomeRecords.filter((record) => record.featured);
 }
 export const INCOME_TABS = [
     { id: "income", label: "收入" },

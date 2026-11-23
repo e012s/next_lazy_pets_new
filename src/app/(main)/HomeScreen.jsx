@@ -6,7 +6,8 @@ import { ContactGuestLink } from "@/components/ContactGuestLink";
 import { useNeedsRegistration } from "@/components/RegisteredData";
 import { iconSrc } from "@/icons/sources";
 import { incomeSummary } from "@/service/mock/income";
-import { wallet } from "@/service/mock/wallet";
+import { useWallet } from "@/hooks/useWallet";
+import { walletMoney } from "@/service/wallet/walletApi";
 import {
   homeExpert,
   homePending,
@@ -133,7 +134,7 @@ function StatusCard({
         </div>
         <div>
           <p className="text-[11px] text-white/75">儲值金</p>
-          <p className="mt-0.5 text-[16px] font-semibold tracking-tight">{money(balance)}</p>
+          <p className="mt-0.5 text-[16px] font-semibold tracking-tight">{walletMoney(balance)}</p>
         </div>
       </div>
     </section>
@@ -211,6 +212,7 @@ export default function HomeScreen() {
   const needsRegistration = useNeedsRegistration();
   const [accepting, setAccepting] = useState(homeExpert.acceptingOrders);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const walletAvailable = useWallet().data?.available ?? 0;
 
   useEffect(() => {
     if (!needsRegistration) return undefined;
@@ -242,7 +244,7 @@ export default function HomeScreen() {
               onToggleAccepting={() => setAccepting((v) => !v)}
               monthIncome={0}
               pending={0}
-              balance={wallet.balance}
+              balance={walletAvailable}
             />
             <EmptyUpcoming
               nearbyCount={NEARBY_NEW_TASKS}
@@ -259,7 +261,7 @@ export default function HomeScreen() {
               onToggleAccepting={() => setAccepting((v) => !v)}
               monthIncome={incomeSummary.payout}
               pending={incomeSummary.pending}
-              balance={wallet.balance}
+              balance={walletAvailable}
             />
 
             <section>
