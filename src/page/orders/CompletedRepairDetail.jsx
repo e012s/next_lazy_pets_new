@@ -1,6 +1,6 @@
 "use client";
 
-import { buildRepairCompletedPageDetail, getCompletedPageDetail } from "@/service/mock/orderCompleted";
+import { buildRepairCompletedPageDetail, getCompletedPageDetail } from "@/services/mock/orderCompleted";
 import {
   CompletedContactButton,
   CompletedDetailHeader,

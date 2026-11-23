@@ -1,4 +1,4 @@
-import { APPLY_REGION_OPTIONS_FALLBACK } from "@/service/catalog/thirdPartyGlobal";
+import { APPLY_REGION_OPTIONS_FALLBACK } from "@/services/auth";
 
 /** Local / offline `third_party_global` — catalog helpers still apply fallbacks for skills. */
 export function mockThirdPartyGlobalData() {

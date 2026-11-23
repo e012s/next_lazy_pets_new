@@ -1,13 +1,14 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
-import { usePathname } from "next/navigation";
-import { navigate } from "@/lib/navigation";
+import { useState } from "react";
+import { navigate } from "@/library/navigation";
 import { FeeCard, InfoRow, orderDetailCardClass } from "@/components/OrderBlocks";
 import { PhotoRow } from "@/components/PhotoRow";
 import { ShellNotice } from "@/components/ShellNotice";
 import { useRepairQuote } from "@/components/repair/RepairQuoteProvider";
 import { OrderDetailHeaderIcon } from "@/components/orders/detail/OrderDetailHeaderIcon";
+import { useAcceptOrder } from "@/hooks/useOrders";
+import AcceptSuccess from "@/pages/tasks/AcceptSuccess";
 
 const detailEase = "duration-500 ease-[cubic-bezier(0.33,1,0.68,1)]";
 const detailGridMotion = `grid transition-[grid-template-rows] ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
@@ -15,20 +16,16 @@ const detailFadeMotion = `transition-opacity ${detailEase} motion-reduce:transit
 const chevronMotion = `transition-transform ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
 
 /**
- * Find-task pool detail (pre-accept). `model` from `resolveOrderDetail` until API maps.
+ * Find-task pool detail (pre-accept). `model` = poolDetailModel(訂單池卡片)。
  * @param {{ orderId: string; model: object; layout?: string }} props
  */
 export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
-  const pathname = usePathname();
   const [detailsOpen, setDetailsOpen] = useState(true);
   const { openQuote } = useRepairQuote();
+  const { accept, accepting, error: acceptError, accepted, clearAccepted } = useAcceptOrder();
   const repair = layout === "repair";
   const boarding = layout === "boarding";
   const headerKind = repair ? "repair" : boarding ? "boarding" : "walk";
-
-  useLayoutEffect(() => {
-    setDetailsOpen(true);
-  }, [pathname, orderId]);
 
   if (!model) {
     return <p className="px-4 py-8 text-sm text-[#797979]">找不到這張訂單。</p>;
@@ -139,7 +136,7 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
           <button
             type="button"
             className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            onClick={openQuote}
+            onClick={() => openQuote(model.card)}
           >
             確認接單
             <i className="f7-icons size-4" aria-hidden>
@@ -149,7 +146,13 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
         ) : (
           <button
             type="button"
-            onClick={() => navigate(model.confirmHref, "replace")}
+            onClick={() =>
+              model.card?.orderIds?.length
+                ? accept(model.card.orderIds, model.card.kind)
+                : navigate(model.confirmHref, "replace")
+            }
+            disabled={accepting}
+            aria-busy={accepting}
             className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           >
             確認接單
@@ -158,7 +161,21 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
             </i>
           </button>
         )}
+        {acceptError ? (
+          <p role="alert" className="mt-2 text-center text-caption text-[#c0392b]">
+            {acceptError}
+          </p>
+        ) : null}
       </div>
+      {accepted ? (
+        <AcceptSuccess
+          success={accepted}
+          onClose={() => {
+            clearAccepted();
+            navigate("/find", "replace");
+          }}
+        />
+      ) : null}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { money } from "@/lib/format";
+import { money } from "@/services/functionService";
 import { iconSrc } from "@/icons/sources";
 
 export const orderDetailCardClass = "rounded-2xl border border-[#c6ccd2] bg-white p-4";

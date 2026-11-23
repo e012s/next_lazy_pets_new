@@ -1,12 +1,27 @@
 "use client";
 
-import { getAssignment } from "@/service/mock/assignments";
+import { InPageLoading } from "@/components/Loading";
+import { Screen } from "@/components/Screen";
+import { petName } from "@/services/orders";
+import { submitMyOrderReport, useMyOrder, useOrderReports } from "@/hooks/useOrders";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import ServiceReport from "@/components/ServiceReport";
 
-/** 寄宿 更新日誌 */
+/** 標題跟原版一樣：「今日日誌 · 波波寄宿」 */
+export function OrderDailyLogScreen({ id }) {
+  const { order } = useMyOrder(id);
+  const name = order?.kind === "boarding" ? petName(order) : "";
+  return (
+    <Screen title={name ? `今日日誌 · ${name}寄宿` : "今日日誌"} backHref="/orders" showMenu flat>
+      <OrderDailyLog id={id} />
+    </Screen>
+  );
+}
+
+/** 寄宿 更新日誌：每次發送 = 一筆報告（store_order_report），不會完成訂單 */
 export default function OrderDailyLog({ id }) {
-  const assignment = id ? getAssignment(id) : undefined;
+  const { order: assignment, loading, error } = useMyOrder(id);
+  const reports = useOrderReports(id);
   const needsRegistration = useNeedsRegistration();
   if (needsRegistration) {
     return (
@@ -15,10 +30,15 @@ export default function OrderDailyLog({ id }) {
       </div>
     );
   }
-  if (!assignment || assignment.kind !== "boarding") {
-    return <p className="px-4 py-8 text-sm text-[#797979]">找不到這張寄宿訂單。</p>;
+  if (loading) {
+    return <InPageLoading label="載入日誌…" minHeight={false} className="min-h-[min(40vh,320px)]" />;
   }
-  const log = assignment.dailyLog ?? {};
+  if (!assignment || assignment.kind !== "boarding") {
+    return <p className="px-4 py-8 text-sm text-[#797979]">{error || "找不到這張寄宿訂單。"}</p>;
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  const updatedToday = reports.list.some((r) => String(r.created_at ?? "").startsWith(today));
+  const log = { pending: !updatedToday, ...assignment.dailyLog };
   return (
     <ServiceReport
       variant="pet"
@@ -51,6 +71,7 @@ export default function OrderDailyLog({ id }) {
         </>
       }
       backHref="/orders"
+      onSubmit={(payload) => submitMyOrderReport(assignment.id, payload)}
     />
   );
 }

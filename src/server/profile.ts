@@ -1,6 +1,6 @@
 import appConfig from "../../appconfig.json";
-import { accountFor } from "@/service/mock/accounts";
-import { sessionFromProfileResponse } from "@/service/auth/profile";
+import { accountFor } from "@/services/mock/accounts";
+import { sessionFromProfileResponse } from "@/services/auth";
 import {
   postRetrieveThirdPartyUserProfile,
   type LazyWorkspaceResponse,

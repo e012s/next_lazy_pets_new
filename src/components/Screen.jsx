@@ -2,7 +2,7 @@
 import { iconSrc } from "@/icons/sources";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/context/SessionContext";
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 
 const DEFAULT_HEADER_CLASS = "h-[52px] gap-[6px] px-[15px]";
 const DEFAULT_TITLE_CLASS =

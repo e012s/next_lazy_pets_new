@@ -1,4 +1,4 @@
-import { normalizePathname } from "@/lib/pathname";
+import { normalizePathname } from "@/services/functionService";
 
 /** Side drawer links (flat list). */
 export const sideMenuLinks = [

@@ -1,11 +1,10 @@
 "use client";
-import { iconSrc } from "@/icons/sources";
 
-import { navigate } from "@/lib/navigation";
-import { orderDetailPath } from "@/lib/orderRoutes";
+import { iconSrc } from "@/icons/sources";
+import { navigate } from "@/library/navigation";
+import { orderDetailPath, money } from "@/services/functionService";
 import { useRepairQuote } from "@/components/repair/RepairQuoteProvider";
-import { repairJob } from "@/service/mock/repair";
-import { money } from "@/lib/format";
+import { repairJob } from "@/services/mock/repair";
 import {
   findTaskCardClass,
   FindTaskCardRow,
@@ -14,7 +13,8 @@ import {
   findTaskPrimaryBtn,
   findTaskRowListClass,
 } from "@/components/findTasks/FindTaskCardRow";
-/** @param {{ job?: ReturnType<typeof import("@/service/orders/mapOrderGroup").mapRepairOrderGroupToJob> }} props */
+
+/** @param {{ job?: ReturnType<typeof import("@/services/orders").mapRepairOrderGroupToJob> }} props */
 export function RepairJobCard({ job: jobProp }) {
   const job = jobProp ?? repairJob;
   const { openQuote } = useRepairQuote();
@@ -80,7 +80,7 @@ export function RepairJobCard({ job: jobProp }) {
             已報價
           </span>
         ) : (
-          <button type="button" className={findTaskPrimaryBtn} onClick={openQuote}>
+          <button type="button" className={findTaskPrimaryBtn} onClick={() => openQuote(job)}>
             接單
           </button>
         )}

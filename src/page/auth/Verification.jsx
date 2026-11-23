@@ -1,14 +1,14 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
 import useAuthenticate from "@/actions/Authenticate";
-import { clearAuthStorage } from "@/lib/preferences";
+import { clearAuthStorage } from "@/library/preferences";
 import { loadSession, primeSessionCache } from "@/context/SessionContext";
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 import { AuthToast } from "@/components/AuthToast";
 import { FullPageLoadingGate } from "@/components/FullPageLoadingGate";
-import { ensureMinLoadingMs } from "@/hooks/useMinimumLoading";
-import { localPhoneDigits } from "@/lib/phoneApi";
-import { thirdPartyLoginForm } from "@/lib/thirdPartyLoginForm";
+import { ensureMinLoadingMs } from "@/hooks/useUi";
+import { localPhoneDigits, thirdPartyLoginForm } from "@/services/functionService";
 
 const REJECTED = "此電話號碼未能登入";
 

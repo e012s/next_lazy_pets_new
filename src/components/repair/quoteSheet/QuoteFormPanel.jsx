@@ -2,7 +2,7 @@ import { iconSrc } from "@/icons/sources";
 import { ApplyPill } from "@/components/apply/applyUi";
 import { QuoteVisitTimeField } from "@/components/repair/QuoteVisitTimeField";
 import { orderDetailCardClass } from "@/components/OrderBlocks";
-import { formatAmountInput, money } from "@/lib/format";
+import { formatAmountInput, money } from "@/services/functionService";
 import { btnPrimary } from "./styles";
 
 const amountFieldShell =

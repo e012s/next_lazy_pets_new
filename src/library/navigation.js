@@ -4,6 +4,8 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Capacitor } from "@capacitor/core";
 
+/* ── navigation ── */
+
 /** Set once from root providers so `navigate()` avoids full document reloads. */
 let appRouter = null;
 

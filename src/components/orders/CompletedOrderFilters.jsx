@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { FilterDropdown } from "@/components/orders/FilterDropdown";
-import { DONE_SERVICE_FILTERS, formatDoneMonthLabel } from "@/service/orders/completedFilters";
+import { DONE_SERVICE_FILTERS, formatDoneMonthLabel } from "@/services/orders";
 
 export function CompletedOrderFilters({ month, monthOptions, serviceId, onMonthChange, onServiceChange }) {
   const [openFilter, setOpenFilter] = useState(null);

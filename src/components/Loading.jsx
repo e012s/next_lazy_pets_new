@@ -1,6 +1,6 @@
 "use client";
 
-import { MIN_LOADING_MS, useMinimumLoading } from "@/hooks/useMinimumLoading";
+import { MIN_LOADING_MS, useMinimumLoading } from "@/hooks/useUi";
 
 const LOGO_SRC = "/images/lazy-company-logo.png";
 

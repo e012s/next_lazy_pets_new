@@ -1,5 +1,5 @@
 import OrderDetailPage from "./OrderDetailPage";
-import { frame } from "@/lib/frame";
+import { frame } from "@/library/frame";
 
 export const metadata = { title: "訂單詳情" };
 

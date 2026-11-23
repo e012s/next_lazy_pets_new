@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { repairJob } from "@/service/mock/repair";
+import { repairJob } from "@/services/mock/repair";
 
 export const metadata = { title: "報價餘額不足" };
 

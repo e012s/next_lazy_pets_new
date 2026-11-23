@@ -1,11 +1,11 @@
 "use client";
 import { iconSrc } from "@/icons/sources";
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { useRefreshSession, useSession } from "@/context/SessionContext";
 import { ApplySummaryChip } from "@/components/apply/applyUi";
-import { buildApplySubmittedStepperSteps, buildSubmittedSummaryFromSession } from "@/service/apply/applyStatus";
+import { buildApplySubmittedStepperSteps, buildSubmittedSummaryFromSession } from "@/services/apply";
 function ApplySubmittedStepper({ steps }) {
   return (
     <ol className="flex w-full items-start px-10 pt-6">

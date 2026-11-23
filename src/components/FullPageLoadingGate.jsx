@@ -1,7 +1,7 @@
 "use client";
 
 import { FullPageLoading } from "@/components/Loading";
-import { MIN_LOADING_MS, useMinimumLoading } from "@/hooks/useMinimumLoading";
+import { MIN_LOADING_MS, useMinimumLoading } from "@/hooks/useUi";
 
 export function FullPageLoadingGate({
   active,

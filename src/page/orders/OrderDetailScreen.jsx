@@ -2,13 +2,13 @@
 
 import { InPageLoading } from "@/components/Loading";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
-import { useOrderDetail } from "@/hooks/useOrderDetail";
+import { useOrderDetail } from "@/hooks/useOrders";
 import MyOrderDetail from "@/pages/orders/MyOrderDetail";
 import PetCompletedDetail from "@/pages/orders/PetCompletedDetail";
 import PoolOrderDetail from "@/pages/orders/PoolOrderDetail";
 
 /**
- * Single entry: pass `orderId` only. Service/layout from `fetchOrderDetail` (API later).
+ * Single entry: pass `orderId` only. 資料來自我的訂單／訂單池（useOrderDetail），沒有就顯示訊息。
  * @param {{ orderId: string }} props
  */
 export default function OrderDetailScreen({ orderId }) {
@@ -40,15 +40,16 @@ export default function OrderDetailScreen({ orderId }) {
   }
 
   if (data.phase === "completed") {
-    return <PetCompletedDetail id={orderId} />;
+    return <PetCompletedDetail order={data.order} />;
   }
 
   if (data.phase === "assigned") {
-    return <MyOrderDetail id={orderId} />;
+    return <MyOrderDetail order={data.order} />;
   }
 
   return (
     <PoolOrderDetail
+      key={orderId}
       orderId={orderId}
       model={data.model}
       layout={data.layout}

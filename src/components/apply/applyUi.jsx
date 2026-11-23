@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { PhotoBrowseImage } from "@/components/PhotoBrowseImage";
 import { iconSrc } from "@/icons/sources";
-import { dobInputSuffix, formatDobInput } from "@/lib/format";
+import { dobInputSuffix, formatDobInput } from "@/services/functionService";
 
 export const APPLY_HK_ID_UPLOAD_ICON = iconSrc["upload_ic"];
 export const APPLY_LICENSE_UPLOAD_ICON = iconSrc["form-license-upload"];

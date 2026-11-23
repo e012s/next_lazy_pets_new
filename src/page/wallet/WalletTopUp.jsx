@@ -1,12 +1,13 @@
 "use client";
+
 import { useState } from "react";
-import { topUpCaptions } from "@/service/mock/wallet";
-import { topUpCaption, walletMoney } from "@/service/wallet/walletApi";
-import { loadWallet, useWallet } from "@/hooks/useWallet";
+import { topUpCaptions } from "@/services/mock/wallet";
+import { topUpCaption, walletMoney, loadWallet, useWallet } from "@/hooks/useWallet";
 import { WalletError, WalletLoading } from "./WalletStatus";
-import { money } from "@/lib/format";
-import { navigate } from "@/lib/navigation";
+import { money } from "@/services/functionService";
+import { navigate } from "@/library/navigation";
 import { RegisteredData } from "@/components/RegisteredData";
+
 const PREFERRED_AMOUNT = 300;
 export default function WalletTopUp() {
   const { data, loading, error } = useWallet();

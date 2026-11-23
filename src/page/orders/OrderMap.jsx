@@ -1,13 +1,14 @@
 "use client";
 import { iconSrc } from "@/icons/sources";
 
-import { getAssignment } from "@/service/mock/assignments";
-import { navigate } from "@/lib/navigation";
-import { orderDetailPath } from "@/lib/orderRoutes";
+import { InPageLoading } from "@/components/Loading";
+import { useMyOrder } from "@/hooks/useOrders";
+import { navigate } from "@/library/navigation";
+import { orderDetailPath } from "@/services/functionService";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 export default function OrderMap({ id }) {
   const needsRegistration = useNeedsRegistration();
-  const assignment = id ? getAssignment(id) : undefined;
+  const { order: assignment, loading, error } = useMyOrder(id);
   if (needsRegistration) {
     return (
       <div className="px-5 py-4">
@@ -15,8 +16,11 @@ export default function OrderMap({ id }) {
       </div>
     );
   }
+  if (loading) {
+    return <InPageLoading label="載入地圖…" minHeight={false} className="min-h-[min(40vh,320px)]" />;
+  }
   if (!assignment) {
-    return <p className="px-4 py-8 text-sm text-[#797979]">找不到這張訂單。</p>;
+    return <p className="px-4 py-8 text-sm text-[#797979]">{error || "找不到這張訂單。"}</p>;
   }
   const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(assignment.mapQuery)}`;
   return (<div className="space-y-3 px-5 py-4">

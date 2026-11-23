@@ -2,27 +2,22 @@
 import { iconSrc } from "@/icons/sources";
 
 import { useRouter } from "next/navigation";
-import { navigate } from "@/lib/navigation";
-import { orderDetailPath } from "@/lib/orderRoutes";
-import { useEffect, useState } from "react";
+import { navigate } from "@/library/navigation";
+import { orderDetailPath } from "@/services/functionService";
 import { createPortal } from "react-dom";
 import { orderDetailCardClass } from "@/components/OrderBlocks";
 import { useRepairQuote } from "@/components/repair/RepairQuoteProvider";
-import { repairJob } from "@/service/mock/repair";
-import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
+import { repairJob } from "@/services/mock/repair";
+import { useIsClient, useLockBodyScroll } from "@/hooks/useUi";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 
 export default function RepairAcceptSuccess({ id }) {
   const router = useRouter();
   const needsRegistration = useNeedsRegistration();
   const { openQuote } = useRepairQuote();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const job = id === repairJob.id ? repairJob : null;
   const acceptSuccess = job?.acceptSuccess;
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useLockBodyScroll(mounted && Boolean(acceptSuccess));
 

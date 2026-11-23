@@ -1,7 +1,7 @@
 "use client";
 
 import { LazyLoadingMark } from "@/components/Loading";
-import { walletRecordAmount } from "@/service/wallet/walletApi";
+import { walletRecordAmount } from "@/hooks/useWallet";
 
 export function WalletLoading({ className = " py-10" }) {
   return (

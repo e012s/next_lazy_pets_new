@@ -1,5 +1,5 @@
 "use client";
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 
 const TABS = [
   { id: "home", label: "主頁", href: "/", icon: "home" },

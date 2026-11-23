@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext, useLayoutEffect, useMemo, useState } from "react";
-import { useAppPathname } from "@/hooks/useAppPathname";
+import { useAppPathname } from "@/hooks/useUi";
 
 export const MY_ORDER_TABS = [
   { id: "today", label: "今日" },

@@ -9,16 +9,36 @@ import {
   findTaskPrimaryBtn,
   findTaskRowListClass,
 } from "@/components/findTasks/FindTaskCardRow";
-import { navigate } from "@/lib/navigation";
-import { orderDetailPath } from "@/lib/orderRoutes";
+import { navigate } from "@/library/navigation";
+import { orderDetailPath } from "@/services/functionService";
+import { useAcceptOrder } from "@/hooks/useOrders";
+import AcceptSuccess from "@/pages/tasks/AcceptSuccess";
 function KindIcon({ kind }) {
   if (kind === "repair") return null;
   const key = kind === "boarding" ? "pet-boarding" : "pet-walk";
   return <img src={iconSrc[key]} alt="" aria-hidden className="size-12 shrink-0 object-contain" />;
 }
 
-export function TaskCard({ task }) {
+export function TaskCard({ task, onAccepted }) {
+  const { accept: acceptOrder, accepting, error: acceptError, accepted, clearAccepted } = useAcceptOrder();
+  const live = Array.isArray(task.orderIds) && task.orderIds.length > 0;
+
+  function accept() {
+    if (live) acceptOrder(task.orderIds, task.kind);
+    else navigate(`/tasks/${task.id}/accepted`, "replace");
+  }
+
   return (
+    <>
+    {accepted ? (
+      <AcceptSuccess
+        success={accepted}
+        onClose={() => {
+          clearAccepted();
+          onAccepted?.();
+        }}
+      />
+    ) : null}
     <article className={findTaskCardClass}>
       <div className="flex gap-3">
         <KindIcon kind={task.kind} />
@@ -63,11 +83,19 @@ export function TaskCard({ task }) {
         <button
           type="button"
           className={findTaskPrimaryBtn}
-          onClick={() => navigate(`/tasks/${task.id}/accepted`, "replace")}
+          onClick={accept}
+          disabled={accepting}
+          aria-busy={accepting}
         >
           接單
         </button>
       </div>
+      {acceptError ? (
+        <p role="alert" className="mt-2 text-center text-caption text-[#c0392b]">
+          {acceptError}
+        </p>
+      ) : null}
     </article>
+    </>
   );
 }

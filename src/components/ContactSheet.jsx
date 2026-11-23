@@ -1,5 +1,5 @@
 "use client";
-import { phone } from "@/lib/format";
+import { phone } from "@/services/functionService";
 export function ContactSheet({ name, phoneNumber, meta, onClose, }) {
     return (<div className="fixed inset-0 z-40 flex justify-center">
       <button type="button" className="absolute inset-0 bg-[#102028]/40" aria-label="關閉聯絡資料" onClick={onClose}/>

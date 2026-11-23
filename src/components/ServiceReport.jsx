@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 import { iconSrc } from "@/icons/sources";
 
 const MAX_PHOTOS = 4;
@@ -8,11 +8,12 @@ const MIN_PHOTOS = 3;
 const MAX_CHARS = 300;
 const SAMPLE_PHOTO = "/images/sample-image.jpg"; // mock image until real upload exists
 let photoSeq = 0;
-const newPhoto = (src = SAMPLE_PHOTO, uploaded = false, isVideo = false) => ({
+const newPhoto = (src = SAMPLE_PHOTO, uploaded = false, isVideo = false, file = null) => ({
   key: `p${++photoSeq}`,
   src,
   uploaded,
   isVideo,
+  file,
 });
 
 /**
@@ -48,9 +49,15 @@ export default function ServiceReport({
   successTitle = "報告已提交",
   successBody,
   placeholderPhotos = false,
+  /** 真實提交：async ({ message, files }) => { status, message }；沒有就只顯示成功畫面（示範）。 */
+  onSubmit,
+  /** 已上傳的相片 URL（例如已完成訂單的報告） */
+  initialPhotoUrls,
 }) {
   const [photoList, setPhotoList] = useState(() =>
-    Array.from({ length: readOnly ? Math.max(initialPhotos, minPhotos) : initialPhotos }, () => newPhoto()),
+    initialPhotoUrls?.length
+      ? initialPhotoUrls.map((src) => newPhoto(src))
+      : Array.from({ length: readOnly ? Math.max(initialPhotos, minPhotos) : initialPhotos }, () => newPhoto()),
   );
   const photos = photoList.length;
   const [message, setMessage] = useState(defaultMessage);
@@ -67,7 +74,7 @@ export default function ServiceReport({
     setPhotoList((list) => {
       const room = MAX_PHOTOS - list.length;
       if (room <= 0) return list;
-      return [...list, ...files.slice(0, room).map((f) => newPhoto(URL.createObjectURL(f), true, f.type.startsWith("video/")))];
+      return [...list, ...files.slice(0, room).map((f) => newPhoto(URL.createObjectURL(f), true, f.type.startsWith("video/"), f))];
     });
   }
 
@@ -80,7 +87,10 @@ export default function ServiceReport({
     });
   }
 
-  function submit() {
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit() {
+    if (submitting) return;
     if (readOnly) {
       navigate(backHref);
       return;
@@ -94,6 +104,18 @@ export default function ServiceReport({
       return;
     }
     setError("");
+    if (onSubmit) {
+      setSubmitting(true);
+      const res = await onSubmit({
+        message: message.trim(),
+        files: photoList.map((p) => p.file).filter(Boolean),
+      });
+      setSubmitting(false);
+      if (res?.status !== true) {
+        setError(res?.message || "提交失敗，請再試。");
+        return;
+      }
+    }
     setSent(true);
   }
 
@@ -256,6 +278,8 @@ export default function ServiceReport({
           <button
             type="button"
             onClick={submit}
+            disabled={submitting}
+            aria-busy={submitting}
             className={`inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#0091b2] text-[15px] font-bold text-white active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0091b2]`}
           >
             {readOnly ? null : (

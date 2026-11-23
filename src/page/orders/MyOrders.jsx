@@ -1,17 +1,19 @@
 "use client";
+
 import { iconSrc } from "@/icons/sources";
-import { navigate } from "@/lib/navigation";
-import { orderDetailPath } from "@/lib/orderRoutes";
-import { useEffect, useMemo } from "react";
-import { listMyOrders } from "@/service/mock/assignments";
+import { navigate } from "@/library/navigation";
+import { orderDetailPath } from "@/services/functionService";
+import { useEffect, useMemo, useState } from "react";
+import { InPageLoading } from "@/components/Loading";
+import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import { RegisteredData } from "@/components/RegisteredData";
 import { CompletedOrderFilters } from "@/components/orders/CompletedOrderFilters";
 import { ReviewStarRow } from "@/components/orders/ReviewStars";
-import { resolveListReview } from "@/service/orders/review";
+import { resolveListReview, filterCompletedOrders, DONE_MONTH_FILTER_OPTIONS } from "@/services/orders";
 import { MY_ORDER_TABS, useMyOrdersTab } from "@/context/MyOrdersTabContext";
-import { filterCompletedOrders, DONE_MONTH_FILTER_OPTIONS } from "@/service/orders/completedFilters";
-import { useOrderServiceLive } from "@/hooks/useOrderServiceLive";
+import { useMyOrders, useOrderServiceLive } from "@/hooks/useOrders";
+
 const tabs = MY_ORDER_TABS;
 const badgeClass = {
   alert: "bg-[#ffdcdb] text-[#d95959]",
@@ -92,8 +94,9 @@ function Section({ icon, label, children }) {
 }
 export function MyOrdersTabs() {
   const { tab, setTab } = useMyOrdersTab();
-  const orders = listMyOrders();
-  const todayCount = orders.filter((item) => item.tab === "today").length;
+  /* 角標用 API counts（不受當前 tab 影響） */
+  const { counts } = useMyOrders(tab);
+  const todayCount = Number(counts?.today) || 0;
 
   return (
     <div
@@ -126,7 +129,18 @@ export default function MyOrders() {
   const { tab, setTab, doneMonth, setDoneMonth, doneServiceFilter, setDoneServiceFilter } =
     useMyOrdersTab();
   const { apply: applyService, start: startService } = useOrderServiceLive();
-  const orders = listMyOrders();
+  const { orders, loading, loaded, error, hasMore, loadMore } = useMyOrders(tab);
+  const [actionError, setActionError] = useState("");
+  const [starting, setStarting] = useState("");
+
+  async function start(orderId) {
+    if (starting) return;
+    setStarting(orderId);
+    setActionError("");
+    const res = await startService(orderId);
+    setStarting("");
+    if (res?.status !== true) setActionError(res?.message || "開始服務失敗");
+  }
   const monthOptions = DONE_MONTH_FILTER_OPTIONS;
 
   useEffect(() => {
@@ -158,7 +172,12 @@ export default function MyOrders() {
             onServiceChange={setDoneServiceFilter}
           />
         ) : null}
-        {visible.length === 0 ? (<p className="rounded-[8px] border border-[#c6ccd2] bg-white px-4 py-10 text-center text-[14px] leading-normal text-[#797979]">這個分類未有訂單</p>) : (visible.map((order) => {
+        {actionError ? (
+          <p role="alert" className="text-center text-[13px] text-[#d95959]">{actionError}</p>
+        ) : null}
+        {!loaded && loading ? (
+          <InPageLoading label="載入訂單…" minHeight={false} className="min-h-[min(40vh,320px)]" />
+        ) : error && visible.length === 0 ? (<p className="rounded-[8px] border border-[#c6ccd2] bg-white px-4 py-10 text-center text-[14px] leading-normal text-[#d95959]">{error}</p>) : visible.length === 0 ? (<p className="rounded-[8px] border border-[#c6ccd2] bg-white px-4 py-10 text-center text-[14px] leading-normal text-[#797979]">這個分類未有訂單</p>) : (visible.map((order) => {
           const isDone = order.tab === "done";
           const done = order.doneList;
           const compactDone = Boolean(isDone && (done?.compact || order.badge === "已結束"));
@@ -260,7 +279,9 @@ export default function MyOrders() {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => startService(order.id)}
+                    onClick={() => start(order.id)}
+                    disabled={starting === order.id}
+                    aria-busy={starting === order.id}
                     className={outlineBtn}
                   >
                     開始服務
@@ -273,6 +294,11 @@ export default function MyOrders() {
           )}
         </article>);
         }))}
+        <InfiniteScrollSentinel
+          enabled={hasMore && visible.length > 0 && !error}
+          loading={loading && loaded}
+          onLoadMore={loadMore}
+        />
       </RegisteredData>
     </div>
   );

@@ -1,16 +1,43 @@
 "use client";
 
-import { getAssignment } from "@/service/mock/assignments";
+import { InPageLoading } from "@/components/Loading";
+import { Screen } from "@/components/Screen";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import ServiceReport from "@/components/ServiceReport";
-import { petReportFields, repairReportFields } from "@/service/orders/report";
-import { useOrderServiceLive } from "@/hooks/useOrderServiceLive";
+import { petReportFields, petShortTitle, repairReportFields, reportScreenTitle } from "@/services/orders";
+import {
+  completeMyOrder,
+  submitMyOrderReport,
+  useMyOrder,
+  useOrderReports,
+  useOrderServiceLive,
+} from "@/hooks/useOrders";
+
+/** 提交報告 = 上傳報告（store_order_report）→ 完成服務（complete_online_order） */
+async function reportAndComplete(orderId, payload) {
+  const res = await submitMyOrderReport(orderId, payload);
+  if (res?.status !== true) return res;
+  return completeMyOrder(orderId);
+}
+
+/** 標題跟原版一樣：「今日服務 ・ 豆豆散步」／「今日服務 ・ 冷氣維修」 */
+export function OrderReportScreen({ id }) {
+  const { order } = useMyOrder(id);
+  const short = order ? (order.kind === "repair" ? order.title : petShortTitle(order)) : "";
+  return (
+    <Screen title={reportScreenTitle(short)} showMenu flat>
+      <OrderReport id={id} />
+    </Screen>
+  );
+}
 
 export default function OrderReport({ id }) {
   const { apply: applyService } = useOrderServiceLive();
-  const raw = id ? getAssignment(id) : undefined;
-  const assignment = raw ? applyService(raw) : undefined;
   const needsRegistration = useNeedsRegistration();
+  const { order, loading, error } = useMyOrder(id);
+  const done = order?.status === "done";
+  const reports = useOrderReports(done ? id : "");
+
   if (needsRegistration) {
     return (
       <div className="px-5 py-4">
@@ -18,16 +45,30 @@ export default function OrderReport({ id }) {
       </div>
     );
   }
-  if (!assignment) {
-    return <p className="px-4 py-8 text-sm text-[#797979]">找不到這張訂單。</p>;
+  if (loading) {
+    return <InPageLoading label="載入訂單…" minHeight={false} className="min-h-[min(40vh,320px)]" />;
   }
+  if (!order) {
+    return <p className="px-4 py-8 text-sm text-[#797979]">{error || "找不到這張訂單。"}</p>;
+  }
+
+  const assignment = applyService(order);
+  const photos = reports.list.flatMap((r) => r.photos ?? []);
+  const live = {
+    onSubmit: (payload) => reportAndComplete(assignment.id, payload),
+    initialPhotoUrls: done && photos.length ? photos : undefined,
+  };
+  const key = done ? `done-${photos.length}` : "edit";
+
   if (assignment.kind === "repair") {
     return (
       <ServiceReport
+        key={key}
         variant="repair"
         {...repairReportFields({ ...assignment, pay: assignment.pay ?? assignment.payMain })}
+        {...live}
       />
     );
   }
-  return <ServiceReport variant="pet" {...petReportFields(assignment)} />;
+  return <ServiceReport key={key} variant="pet" {...petReportFields(assignment)} {...live} />;
 }

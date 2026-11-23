@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { Zoom } from "swiper/modules";
-import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
+import { useIsClient, useLockBodyScroll } from "@/hooks/useUi";
 
 import "swiper/css";
 import "swiper/css/zoom";
@@ -19,17 +19,16 @@ function isVideoSource(src) {
  * @param {{ open: boolean; index: number; sources: string[]; onClose: () => void }} props
  */
 export function PhotoBrowser({ open, index, sources, onClose }) {
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const [activeIndex, setActiveIndex] = useState(index);
   const [swiper, setSwiper] = useState(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  useEffect(() => {
+  const openedAt = open ? index : null;
+  const [prevOpenedAt, setPrevOpenedAt] = useState(openedAt);
+  if (prevOpenedAt !== openedAt) {
+    setPrevOpenedAt(openedAt);
     if (open) setActiveIndex(index);
-  }, [open, index]);
+  }
 
   useLockBodyScroll(open);
 

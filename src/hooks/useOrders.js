@@ -1,0 +1,419 @@
+"use client";
+
+import { useState, useSyncExternalStore, useEffect } from "react";
+import {
+  acceptOnlineOrder,
+  completeOnlineOrder,
+  guestWhatsApp,
+  retrieveMyOrders,
+  retrieveNewOrders,
+  retrieveOrderReports,
+  retrieveQuotes,
+  startOnlineOrder,
+  storeOrderReport,
+} from "@/actions/Authenticate";
+import {
+  MY_ORDER_TAB_NO,
+  formatServiceElapsed,
+  mapMyOrder,
+  poolDetailModel,
+} from "@/services/orders";
+
+/**
+ * 訂單 store（同 useWallet 寫法）：我的訂單、池卡片、報告、報價都放這裡，
+ * 列表 → 詳情 → 地圖／報告／日誌 共用同一份資料。沒有資料就回 error 訊息，不用 mock。
+ */
+
+const FRESH_MS = 10_000;
+const NOT_FOUND = "找不到這張訂單。";
+
+const emptyTab = () => ({ ids: [], page: 0, lastPage: 1, loading: false, error: "", loadedAt: 0 });
+const initialState = () => ({
+  byId: {},
+  pool: {},
+  tabs: { today: emptyTab(), upcoming: emptyTab(), done: emptyTab() },
+  counts: null,
+  missing: {},
+  reports: {},
+  quotes: null,
+});
+
+let state = initialState();
+const listeners = new Set();
+const inflight = {};
+
+function setState(patch) {
+  state = { ...state, ...patch };
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+const getSnapshot = () => state;
+
+function useOrdersState() {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+}
+
+function patchTab(tab, patch) {
+  setState({ tabs: { ...state.tabs, [tab]: { ...state.tabs[tab], ...patch } } });
+}
+
+function patchOrder(id, raw) {
+  const prev = state.byId[id];
+  if (!prev) return;
+  setState({ byId: { ...state.byId, [id]: mapMyOrder({ ...prev.raw, ...raw }, prev.tab) } });
+}
+
+function once(key, run) {
+  if (!inflight[key]) {
+    inflight[key] = run().finally(() => {
+      inflight[key] = null;
+    });
+  }
+  return inflight[key];
+}
+
+/** 登出時清空 */
+export function resetOrdersCache() {
+  Object.keys(inflight).forEach((key) => {
+    inflight[key] = null;
+  });
+  setState(initialState());
+}
+
+/* ── 我的訂單（retrieve_third_party_my_orders） ── */
+
+export function loadMyOrders(tab, { more = false } = {}) {
+  return once(`my:${tab}`, async () => {
+    const cur = state.tabs[tab];
+    if (more && cur.page >= cur.lastPage) return;
+    const page = more ? cur.page + 1 : 1;
+    patchTab(tab, { loading: true, error: "" });
+    const res = await retrieveMyOrders({ tab: MY_ORDER_TAB_NO[tab], page });
+    if (res?.status !== true) {
+      patchTab(tab, { loading: false, loadedAt: Date.now(), error: res?.message || "載入訂單失敗" });
+      return;
+    }
+    const data = res.data ?? {};
+    const rows = (Array.isArray(data.orders) ? data.orders : []).map((o) => mapMyOrder(o, tab));
+    const byId = { ...state.byId };
+    rows.forEach((row) => {
+      byId[row.id] = row;
+    });
+    const ids = rows.map((row) => row.id);
+    const pagination = data.pagination ?? {};
+    setState({
+      byId,
+      counts: data.counts ?? state.counts,
+      tabs: {
+        ...state.tabs,
+        [tab]: {
+          ids: more ? [...cur.ids, ...ids.filter((id) => !cur.ids.includes(id))] : ids,
+          page: Number(pagination.current_page) || page,
+          lastPage: Number(pagination.last_page) || 1,
+          loading: false,
+          error: "",
+          loadedAt: Date.now(),
+        },
+      },
+    });
+  });
+}
+
+export function useMyOrders(tab) {
+  const snap = useOrdersState();
+  useEffect(() => {
+    const cur = state.tabs[tab];
+    if (!cur.loading && Date.now() - cur.loadedAt > FRESH_MS) loadMyOrders(tab);
+  }, [tab]);
+  const current = snap.tabs[tab];
+  return {
+    orders: current.ids.map((id) => snap.byId[id]).filter((order) => order && order.tab === tab),
+    counts: snap.counts,
+    loading: current.loading,
+    loaded: current.loadedAt > 0,
+    error: current.error,
+    hasMore: current.page < current.lastPage,
+    loadMore: () => loadMyOrders(tab, { more: true }),
+  };
+}
+
+/* ── 找單一張訂單：先看快取，再拉我的訂單三個 tab，再拉訂單池 ── */
+
+export function rememberPoolGroups(groups) {
+  const pool = { ...state.pool };
+  for (const group of groups ?? []) {
+    const id = group.first_order_id ?? group.order_ids?.[0] ?? group.order_group_id;
+    if (id != null) pool[String(id)] = group;
+  }
+  setState({ pool });
+}
+
+function ensureOrder(id) {
+  return once(`find:${id}`, async () => {
+    const has = () => state.byId[id] || state.pool[id];
+    if (has()) return;
+    for (const tab of ["today", "upcoming", "done"]) {
+      if (!state.tabs[tab].loadedAt) await loadMyOrders(tab);
+      if (has()) return;
+    }
+    for (const service of [1, 2]) {
+      const res = await retrieveNewOrders({ service, page: 1 });
+      if (res?.status === true) rememberPoolGroups(res.data?.order_groups);
+      if (has()) return;
+    }
+    setState({ missing: { ...state.missing, [id]: true } });
+  });
+}
+
+/** 我的訂單其中一張（地圖／報告／日誌頁用） */
+export function useMyOrder(orderId) {
+  const id = String(orderId ?? "").trim();
+  const snap = useOrdersState();
+  useEffect(() => {
+    if (id) ensureOrder(id);
+  }, [id]);
+  const order = id ? snap.byId[id] ?? null : null;
+  const missing = !id || (!order && snap.missing[id]);
+  return { order, loading: !order && !missing, error: missing ? NOT_FOUND : "" };
+}
+
+/** 訂單詳情：我的訂單（assigned／completed）或 訂單池（pool） */
+export function useOrderDetail(orderId) {
+  const id = String(orderId ?? "").trim();
+  const snap = useOrdersState();
+  useEffect(() => {
+    if (id) ensureOrder(id);
+  }, [id]);
+  const order = id ? snap.byId[id] : null;
+  const group = id && !order ? snap.pool[id] : null;
+  let data = null;
+  if (order) {
+    data = { orderId: id, phase: order.status === "done" ? "completed" : "assigned", order };
+  } else if (group) {
+    const model = poolDetailModel(group);
+    const layout = Number(group.service) === 1 ? "repair" : model.card.kind === "boarding" ? "boarding" : "pet";
+    data = { orderId: id, phase: "pool", layout, model, group };
+  }
+  const missing = !id || (!data && snap.missing[id]);
+  return { loading: !data && !missing, error: missing ? NOT_FOUND : "", data };
+}
+
+/* ── 開始服務／報告／完成 ── */
+
+export async function startMyOrder(orderId) {
+  const id = String(orderId);
+  const res = await startOnlineOrder({ order_id: id });
+  if (res?.status === true) {
+    patchOrder(id, {
+      started_at: res.data?.started_at ?? new Date().toISOString(),
+      end_at: res.data?.end_at ?? null,
+      status_name: "進行中",
+    });
+  }
+  return res;
+}
+
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(file);
+  });
+}
+
+/** 上傳一筆報告（相片轉 base64，因 /api 代理只轉 JSON） */
+export async function submitMyOrderReport(orderId, { message = "", files = [] }) {
+  const id = String(orderId);
+  let photos = [];
+  try {
+    photos = await Promise.all(files.map(fileToDataUrl));
+  } catch {
+    return { status: false, message: "讀取相片失敗" };
+  }
+  const body = { order_id: id };
+  if (message.trim()) body.message = message.trim();
+  if (photos.length) body.photos = photos;
+  const res = await storeOrderReport(body);
+  if (res?.status === true && res.data?.report) {
+    const cur = state.reports[id]?.list ?? [];
+    setState({ reports: { ...state.reports, [id]: { list: [...cur, res.data.report], loading: false, error: "" } } });
+    patchOrder(id, { report_count: (state.byId[id]?.reportCount ?? 0) + 1 });
+  }
+  return res;
+}
+
+export async function completeMyOrder(orderId) {
+  const id = String(orderId);
+  const res = await completeOnlineOrder({ order_id: id });
+  if (res?.status === true) {
+    const prev = state.byId[id];
+    if (prev) {
+      setState({
+        byId: {
+          ...state.byId,
+          [id]: mapMyOrder({ ...prev.raw, status: 4, status_name: "已完成", completed_date: new Date().toISOString().slice(0, 10) }, "done"),
+        },
+        tabs: { ...state.tabs, done: { ...state.tabs.done, loadedAt: 0 } },
+      });
+    }
+  }
+  return res;
+}
+
+/* ── 報告列表（retrieve_third_party_order_reports） ── */
+
+export function useOrderReports(orderId) {
+  const id = String(orderId ?? "").trim();
+  const snap = useOrdersState();
+  useEffect(() => {
+    if (!id || state.reports[id]) return;
+    once(`reports:${id}`, async () => {
+      setState({ reports: { ...state.reports, [id]: { list: [], loading: true, error: "" } } });
+      const res = await retrieveOrderReports({ order_id: id });
+      const list = res?.status === true && Array.isArray(res.data?.reports) ? res.data.reports : [];
+      const error = res?.status === true ? "" : res?.message || "載入報告失敗";
+      setState({ reports: { ...state.reports, [id]: { list, loading: false, error } } });
+    });
+  }, [id]);
+  return snap.reports[id] ?? { list: [], loading: Boolean(id), error: "" };
+}
+
+/* ── 自己的報價（retrieve_third_party_quotes） ── */
+
+export function useMyQuote(orderId) {
+  const id = String(orderId ?? "");
+  const snap = useOrdersState();
+  useEffect(() => {
+    if (state.quotes) return;
+    once("quotes", async () => {
+      const res = await retrieveQuotes({ page: 1 });
+      setState({ quotes: res?.status === true && Array.isArray(res.data?.quotes) ? res.data.quotes : [] });
+    });
+  }, []);
+  return {
+    loading: snap.quotes == null,
+    quote: (snap.quotes ?? []).find((q) => String(q.order_id) === id) ?? null,
+  };
+}
+
+/* ── 寵物接單（third_party_accept_online_order） ── */
+
+export function useAcceptOrder() {
+  const [accepting, setAccepting] = useState(false);
+  const [error, setError] = useState("");
+  const [accepted, setAccepted] = useState(null);
+
+  async function accept(orderIds, kind) {
+    if (accepting) return;
+    setAccepting(true);
+    setError("");
+    const res = await acceptOnlineOrder({ order_ids: orderIds });
+    setAccepting(false);
+    if (res?.status !== true) {
+      setError(res?.message || "接單失敗");
+      return;
+    }
+    const data = res.data ?? {};
+    /* 池內這張單等成功彈窗關閉後才移除（否則詳情頁會即時消失，彈窗看不到） */
+    setState({ tabs: { ...state.tabs, today: { ...state.tabs.today, loadedAt: 0 }, upcoming: { ...state.tabs.upcoming, loadedAt: 0 } } });
+    const when = [data.service_date, data.service_day, data.service_time].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ");
+    setAccepted({
+      orderIds,
+      notice: "已加入你的日曆，客人已收到通知",
+      address: String(data.address ?? "").trim() || String(data.district ?? "").trim(),
+      scheduleLabel: kind === "boarding" ? "入住" : "首次服務",
+      schedule: when,
+    });
+  }
+
+  function clearAccepted() {
+    if (accepted?.orderIds?.length) {
+      const pool = { ...state.pool };
+      accepted.orderIds.forEach((id) => delete pool[String(id)]);
+      setState({ pool });
+    }
+    setAccepted(null);
+  }
+
+  return { accept, accepting, error, accepted, clearAccepted };
+}
+
+/* ── 進行中計時（列表角標「進行中 mm:ss」） ── */
+
+let nowTick = Date.now();
+const nowListeners = new Set();
+let nowTimer = null;
+
+function subscribeNow(listener) {
+  nowListeners.add(listener);
+  if (!nowTimer) {
+    nowTimer = setInterval(() => {
+      nowTick = Date.now();
+      nowListeners.forEach((fn) => fn());
+    }, 1000);
+  }
+  return () => {
+    nowListeners.delete(listener);
+    if (!nowListeners.size) {
+      clearInterval(nowTimer);
+      nowTimer = null;
+    }
+  };
+}
+
+export function useOrderServiceLive() {
+  const now = useSyncExternalStore(subscribeNow, () => nowTick, () => 0);
+  const apply = (order) => {
+    /* 跟原版一樣：寄宿不顯示計時，保留 API 狀態文字（例如「寄宿中 第2晚」） */
+    if (!order || order.kind === "boarding" || order.status !== "in_progress" || order.serviceStartedAtMs == null || !now) return order;
+    return { ...order, badge: `進行中 ${formatServiceElapsed(order.serviceStartedAtMs, now)}` };
+  };
+  return { apply, start: startMyOrder };
+}
+
+/* ── 聯絡客人 WhatsApp ── */
+
+function pickUrl(payload) {
+  if (!payload || typeof payload !== "object") return null;
+  const url =
+    payload.whatsapp_url ??
+    payload.whatsappUrl ??
+    payload.whatsapp_link ??
+    payload.whatsappLink ??
+    payload.url ??
+    payload.link;
+  if (typeof url === "string" && url.trim()) return url.trim();
+  return null;
+}
+
+/** HK mobile → wa.me */
+export function whatsappUrlFromPhone(phoneNumber) {
+  let digits = String(phoneNumber ?? "").replace(/\D/g, "");
+  if (digits.startsWith("852")) digits = digits.slice(3);
+  if (digits.length > 8) digits = digits.slice(0, 8);
+  if (digits.length !== 8) return null;
+  return `https://wa.me/852${digits}`;
+}
+
+export async function fetchGuestWhatsAppUrl({ orderId, phoneNumber }) {
+  if (!orderId) return whatsappUrlFromPhone(phoneNumber);
+  const body = await guestWhatsApp({ order_id: orderId });
+  if (body?.status === true) {
+    const fromApi = pickUrl(body.data) ?? pickUrl(body);
+    if (fromApi) return fromApi;
+  }
+  return whatsappUrlFromPhone(phoneNumber);
+}
+
+export async function openGuestWhatsApp(params) {
+  const url = await fetchGuestWhatsAppUrl(params);
+  if (!url) return false;
+  window.open(url, "_blank", "noopener,noreferrer");
+  return true;
+}

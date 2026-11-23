@@ -1,24 +1,24 @@
 "use client";
 
+
 import { useEffect, useMemo, useState } from "react";
 import { Screen } from "@/components/Screen";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import { useNeedsRegistration } from "@/components/RegisteredData";
 import { iconSrc } from "@/icons/sources";
-import { incomeSummary } from "@/service/mock/income";
-import { useWallet } from "@/hooks/useWallet";
-import { walletMoney } from "@/service/wallet/walletApi";
+import { incomeSummary } from "@/services/mock/income";
+import { useWallet, walletMoney } from "@/hooks/useWallet";
 import {
   homeExpert,
   homePending,
   homePendingTotal,
   homeUpcoming,
   homeUpcomingTotal,
-} from "@/service/mock/home";
-import { navigate } from "@/lib/navigation";
-import { orderDetailPath } from "@/lib/orderRoutes";
+} from "@/services/mock/home";
+import { navigate } from "@/library/navigation";
+import { orderDetailPath } from "@/services/functionService";
 import { primeSessionCache } from "@/context/SessionContext";
-import { clientLogout } from "@/lib/api/authClient";
+import { logout } from "@/actions/Authenticate";
 import { BottomNav } from "@/components/BottomNav";
 
 const NEARBY_NEW_TASKS = 12;
@@ -396,7 +396,7 @@ export default function HomeScreen() {
           navigate("/apply/role");
         }}
         onLogout={async () => {
-          await clientLogout();
+          await logout();
           primeSessionCache({ authenticated: false });
           setRegisterOpen(false);
           navigate("/login", "replace");

@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { Screen } from "@/components/Screen";
 import AcceptSuccess from "@/pages/tasks/AcceptSuccess";
-import { getTask, tasks } from "@/service/mock/tasks";
-import { frame } from "@/lib/frame";
+import { getTask, tasks } from "@/services/mock/tasks";
+import { frame } from "@/library/frame";
 
 export const metadata = { title: "訂單詳情" };
 

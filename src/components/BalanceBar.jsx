@@ -1,8 +1,8 @@
 "use client";
 
-import { useWallet } from "@/hooks/useWallet";
-import { walletMoney } from "@/service/wallet/walletApi";
-import { navigate } from "@/lib/navigation";
+
+import { useWallet, walletMoney } from "@/hooks/useWallet";
+import { navigate } from "@/library/navigation";
 
 const balanceLabelClass = "text-chip font-bold text-brand";
 

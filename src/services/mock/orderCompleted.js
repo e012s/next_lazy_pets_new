@@ -1,4 +1,4 @@
-import { resolveListReview } from "@/service/orders/review";
+import { resolveListReview } from "@/services/orders";
 
 const SAMPLE_REPORT_PHOTO = "/images/sample-image.jpg";
 

@@ -11,10 +11,10 @@ import {
 import { useRouter } from "next/navigation";
 import { App } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
-import { useAppPathname } from "@/hooks/useAppPathname";
-import { clearAuthStorage } from "@/lib/preferences";
-import { readAppPathname } from "@/lib/pathname";
-import { isPublicAuthPath } from "@/service/auth/profile";
+import { useAppPathname } from "@/hooks/useUi";
+import { clearAuthStorage } from "@/library/preferences";
+import { readAppPathname } from "@/services/functionService";
+import { isPublicAuthPath } from "@/services/auth";
 
 const SessionContext = createContext(null);
 
@@ -43,7 +43,7 @@ export function consumeAuthFlash() {
 
 function fetchSessionJson() {
   if (!sessionInflight) {
-    sessionInflight = import("@/service/auth/profile")
+    sessionInflight = import("@/services/auth")
       .then(({ readClientSession }) => readClientSession())
       .then((data) => {
         /** Network blip (no API answer): keep a signed-in session instead of logging out. */

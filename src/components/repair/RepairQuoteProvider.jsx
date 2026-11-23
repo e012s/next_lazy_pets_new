@@ -31,8 +31,12 @@ export function RepairQuoteProvider({ children }) {
   const pathnameRef = useRef(pathname);
   const [open, setOpen] = useState(false);
   const [demoLowBalance, setDemoLowBalance] = useState(false);
+  /** Pool card from `retrieve_third_party_new_orders` (null → mock `repairJob`). */
+  const [quoteJob, setQuoteJob] = useState(null);
 
-  const openQuote = useCallback(() => {
+  /* Also used directly as onClick, so ignore anything that is not a mapped pool job. */
+  const openQuote = useCallback((job) => {
+    setQuoteJob(job?.raw && job.firstOrderId != null ? job : null);
     setOpen(true);
   }, []);
 
@@ -50,12 +54,13 @@ export function RepairQuoteProvider({ children }) {
   const value = useMemo(
     () => ({
       open,
+      quoteJob,
       openQuote,
       closeQuote,
       demoLowBalance,
       setDemoLowBalance,
     }),
-    [open, openQuote, closeQuote, demoLowBalance],
+    [open, quoteJob, openQuote, closeQuote, demoLowBalance],
   );
 
   return (

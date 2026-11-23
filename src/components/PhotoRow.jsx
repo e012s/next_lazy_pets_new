@@ -1,7 +1,7 @@
 "use client";
 import { iconSrc } from "@/icons/sources";
 
-import { mockPhotosForCount } from "@/service/mock/media";
+import { mockPhotosForCount } from "@/services/mock/media";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
 
 /** Order-detail and report photo grids — tap to open themed zoom browser. */

@@ -3,8 +3,8 @@ import { iconSrc } from "@/icons/sources";
 import { useEffect, useMemo, useState } from "react";
 import { useRefreshSession, useSession } from "@/context/SessionContext";
 import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
-import { navigate } from "@/lib/navigation";
-import { applyRoleChoicesFromSkills, applyRoleChoicesWithApplication } from "@/service/apply/applyStatus";
+import { navigate } from "@/library/navigation";
+import { applyRoleChoicesFromSkills, applyRoleChoicesWithApplication } from "@/services/apply";
 const EMPTY_HINT = "暫無可申請的服務類別。";
 
 export default function ApplyRole() {

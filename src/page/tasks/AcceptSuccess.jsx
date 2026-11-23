@@ -1,22 +1,23 @@
 "use client";
 import { iconSrc } from "@/icons/sources";
 
-import { navigate } from "@/lib/navigation";
-import { useEffect, useState } from "react";
+import { navigate } from "@/library/navigation";
 import { createPortal } from "react-dom";
 import { orderDetailCardClass } from "@/components/OrderBlocks";
-import { getTask } from "@/service/mock/tasks";
-import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
+import { getTask } from "@/services/mock/tasks";
+import { useIsClient, useLockBodyScroll } from "@/hooks/useUi";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 
-export default function AcceptSuccess({ id }) {
-  const needsRegistration = useNeedsRegistration();
-  const [mounted, setMounted] = useState(false);
-  const task = id ? getTask(id) : undefined;
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+/**
+ * `success` = live summary from `third_party_accept_online_order` (rendered over the find list);
+ * otherwise falls back to the mock task by `id` (route `/tasks/[id]/accepted`).
+ */
+export default function AcceptSuccess({ id, success, onClose }) {
+  const needsRegistration = useNeedsRegistration();
+  /* true only on the client (portal target exists), false during SSR / hydration */
+  const mounted = useIsClient();
+  const task = success ? { acceptSuccess: success } : id ? getTask(id) : undefined;
 
   useLockBodyScroll(mounted && Boolean(task?.acceptSuccess));
 
@@ -35,7 +36,8 @@ export default function AcceptSuccess({ id }) {
   const { notice, address, scheduleLabel, schedule } = task.acceptSuccess;
 
   function goFindTasks() {
-    navigate("/find", "replace");
+    if (onClose) onClose();
+    else navigate("/find", "replace");
   }
 
   if (!mounted) {

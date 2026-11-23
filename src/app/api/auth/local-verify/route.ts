@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
 import appConfig from "../../../../../appconfig.json";
-import { accountFor } from "@/service/mock/accounts";
+import { accountFor } from "@/services/mock/accounts";
 import { forbiddenOrigin } from "@/server/csrf";
 import { applyLoginCookies } from "@/server/authCookies";
-import { localPhoneFromApi } from "@/lib/phoneApi";
+import { localPhoneFromApi } from "@/services/functionService";
 
 export const dynamic = "force-dynamic";
 

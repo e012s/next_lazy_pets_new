@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { orderDetailPath } from "@/lib/orderRoutes";
+import { orderDetailPath } from "@/services/functionService";
 
 export const metadata = { title: "訂單詳情" };
 

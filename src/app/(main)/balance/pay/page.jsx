@@ -1,5 +1,5 @@
 import WalletPayScreen from "./WalletPayScreen";
-import { frame } from "@/lib/frame";
+import { frame } from "@/library/frame";
 
 export const metadata = { title: "付款方式" };
 

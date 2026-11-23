@@ -1,8 +1,8 @@
 import { notFound } from "next/navigation";
 import { Screen } from "@/components/Screen";
 import IncomeDetail from "@/pages/income/IncomeDetail";
-import { getIncome, incomeRecords } from "@/service/mock/income";
-import { frame } from "@/lib/frame";
+import { getIncome, incomeRecords } from "@/services/mock/income";
+import { frame } from "@/library/frame";
 export const metadata = { title: "收入明細" };
 export function generateStaticParams() {
     return incomeRecords.map((record) => ({ id: record.id }));

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { PageLoading } from "@/components/Loading";
 import { usePathname } from "next/navigation";
@@ -11,11 +11,13 @@ import { ServiceGatePrompt } from "@/components/ServiceGatePrompt";
 import { ShellNotice } from "@/components/ShellNotice";
 import { TaskCard } from "@/components/TaskCard";
 import { RegisteredData } from "@/components/RegisteredData";
-import { retrieve_third_party_new_orders } from "@/actions/Authenticate";
+import { QUOTE_SUBMITTED_EVENT } from "@/components/repair/RepairQuoteBottomSheet";
+import { rememberPoolGroups } from "@/hooks/useOrders";
+import { retrieveNewOrders } from "@/actions/Authenticate";
 import {
   mapPetOrderGroupToTask,
   mapRepairOrderGroupToJob,
-} from "@/service/orders/mapOrderGroup";
+} from "@/services/orders";
 
 const petNotice = "寵物任務為固定價，接單不扣儲值金，先到先得";
 
@@ -67,9 +69,13 @@ export default function FindTasks({ initialTab = "all" }) {
   const repairFetchLock = useRef(false);
   const petFetchLock = useRef(false);
 
-  useLayoutEffect(() => {
+  /* Re-sync the tab when the route changes (adjusted during render, not in an effect). */
+  const routeKey = `${pathname}|${initialTab}`;
+  const [prevRouteKey, setPrevRouteKey] = useState(routeKey);
+  if (prevRouteKey !== routeKey) {
+    setPrevRouteKey(routeKey);
     setTab(initialTab);
-  }, [pathname, initialTab]);
+  }
 
   const showRepair = tab === "all" || tab === "repair";
   const showPet = tab === "all" || tab === "pet";
@@ -79,7 +85,8 @@ export default function FindTasks({ initialTab = "all" }) {
     repairFetchLock.current = true;
     setRepairPool((prev) => ({ ...prev, loading: true, error: append ? prev.error : "" }));
     try {
-      const res = await retrieve_third_party_new_orders({ service: 1, page });
+      const res = await retrieveNewOrders({ service: 1, page });
+      if (res?.status === true) rememberPoolGroups(res.data?.order_groups); // 訂單詳情頁用
       setRepairPool((prev) =>
         nextPoolFromResponse(res, mapRepairOrderGroupToJob, append, { ...prev, page }),
       );
@@ -93,7 +100,8 @@ export default function FindTasks({ initialTab = "all" }) {
     petFetchLock.current = true;
     setPetPool((prev) => ({ ...prev, loading: true, error: append ? prev.error : "" }));
     try {
-      const res = await retrieve_third_party_new_orders({ service: 2, page });
+      const res = await retrieveNewOrders({ service: 2, page });
+      if (res?.status === true) rememberPoolGroups(res.data?.order_groups); // 訂單詳情頁用
       setPetPool((prev) =>
         nextPoolFromResponse(res, mapPetOrderGroupToTask, append, { ...prev, page }),
       );
@@ -126,13 +134,33 @@ export default function FindTasks({ initialTab = "all" }) {
     loadPet(petPool.page + 1, { append: true });
   }, [loadPet, petPool]);
 
-  useEffect(() => {
+  /* Clear both pools when the tab changes (during render), then fetch in the effect. */
+  const [poolTab, setPoolTab] = useState(tab);
+  if (poolTab !== tab) {
+    setPoolTab(tab);
     setRepairPool(emptyPool());
     setPetPool(emptyPool());
+  }
 
+  useEffect(() => {
     if (showRepair) loadRepair(1);
     if (showPet) loadPet(1);
   }, [tab, showRepair, showPet, loadRepair, loadPet]);
+
+  /* A live quote was submitted → show that card as 已報價 without refetching. */
+  useEffect(() => {
+    const onQuoted = (event) => {
+      const id = event.detail?.id;
+      setRepairPool((prev) => ({
+        ...prev,
+        items: prev.items.map((job) =>
+          job.id === id ? { ...job, hasQuoted: true, badge: "已報價" } : job,
+        ),
+      }));
+    };
+    window.addEventListener(QUOTE_SUBMITTED_EVENT, onQuoted);
+    return () => window.removeEventListener(QUOTE_SUBMITTED_EVENT, onQuoted);
+  }, []);
 
   const repairHasMore =
     repairPool.serviceOpen && repairPool.page < repairPool.lastPage;
@@ -211,7 +239,11 @@ export default function FindTasks({ initialTab = "all" }) {
                 </p>
               ) : (
                 petPool.items.map((task) => (
-                  <TaskCard key={task.id || task.orderGroupId} task={task} />
+                  <TaskCard
+                    key={task.id || task.orderGroupId}
+                    task={task}
+                    onAccepted={() => loadPet(1)}
+                  />
                 ))
               )}
               <InfiniteScrollSentinel

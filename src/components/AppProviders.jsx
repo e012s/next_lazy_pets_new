@@ -5,7 +5,7 @@ import { PhotoBrowserProvider } from "@/components/PhotoBrowser/PhotoBrowserProv
 import { RepairQuoteProvider } from "@/components/repair/RepairQuoteProvider";
 import { SessionProvider } from "@/context/SessionContext";
 import { ThirdPartyGlobalProvider } from "@/context/ThirdPartyGlobalContext";
-import { AppNavigationBridge } from "@/lib/navigation";
+import { AppNavigationBridge } from "@/library/navigation";
 import { CapacitorNativeChrome } from "@/components/CapacitorNativeChrome";
 import { PushDeviceBind } from "@/components/PushDeviceBind";
 

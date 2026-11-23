@@ -1,6 +1,6 @@
 import { iconSrc } from "@/icons/sources";
 import { orderDetailCardClass } from "@/components/OrderBlocks";
-import { money, parseAmountInput } from "@/lib/format";
+import { money, parseAmountInput } from "@/services/functionService";
 import { btnPrimary } from "./styles";
 
 function DetailRow({ iconSrc: src, label, value, withBorder = true }) {

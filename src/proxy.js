@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { clearAuthCookies } from "@/server/authCookies";
 import { WORKSPACE_TOKEN_COOKIE } from "@/server/lazyWorkspaceApi";
 import { sessionForToken } from "@/server/profile";
-import { HOME, isPublicAuthPath } from "@/service/auth/profile";
+import { HOME, isPublicAuthPath } from "@/services/auth";
 
 /**
  * Cheap server guard: no token cookie → /login (redirect, no history entry).

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { iconSrc } from "@/icons/sources";
-import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
-import { openGuestWhatsApp } from "@/service/orders/guestWhatsApp";
+import { useLockBodyScroll } from "@/hooks/useUi";
+import { openGuestWhatsApp } from "@/hooks/useOrders";
 
 const sheetEase =
   "duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0";
@@ -15,7 +15,7 @@ const rowIconSrc = {
 
 /**
  * 寄宿通知 bottom sheet
- * @param {{ notice: NonNullable<ReturnType<import("@/service/mock/boardingNotices").getBoardingNotice>>; onClose: () => void; orderId: string; phoneNumber?: string }} props
+ * @param {{ notice: NonNullable<ReturnType<import("@/services/mock/boardingNotices").getBoardingNotice>>; onClose: () => void; orderId: string; phoneNumber?: string }} props
  */
 export function BoardingNoticeSheet({ notice, onClose, orderId, phoneNumber }) {
   const [entered, setEntered] = useState(false);

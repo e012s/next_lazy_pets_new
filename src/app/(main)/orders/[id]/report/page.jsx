@@ -1,22 +1,20 @@
-import { notFound } from "next/navigation";
-import { Screen } from "@/components/Screen";
-import OrderReport from "@/pages/orders/OrderReport";
-import { getAssignment, listMyOrders } from "@/service/mock/assignments";
-import { frame } from "@/lib/frame";
-import { petShortTitle, reportScreenTitle } from "@/service/orders/report";
+import { OrderReportScreen } from "@/pages/orders/OrderReport";
+import { frame } from "@/library/frame";
+
 export const metadata = { title: "提交報告" };
+
+export const dynamicParams = true;
+
 export function generateStaticParams() {
-    return listMyOrders().map((order) => ({ id: order.id }));
+  return [];
 }
+
 export default function Page({ params }) {
-    return frame("今日服務", undefined, "載入報告…", <Body params={params}/>);
+  return frame("今日服務", undefined, "載入報告…", <Body params={params} />);
 }
+
+/** 訂單資料在 client 由我的訂單 API 載入；找不到時 OrderReport 會顯示訊息。 */
 async function Body({ params }) {
-    const { id } = await params;
-    const assignment = getAssignment(id);
-    if (!assignment)
-        notFound();
-    return (<Screen title={reportScreenTitle(assignment.kind === "repair" ? assignment.title : petShortTitle(assignment))} showMenu flat>
-      <OrderReport id={id}/>
-    </Screen>);
+  const { id } = await params;
+  return <OrderReportScreen id={id} />;
 }

@@ -1,9 +1,10 @@
 "use client";
 
+
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
-import { navigate } from "@/lib/navigation";
-import { money } from "@/lib/format";
+import { navigate } from "@/library/navigation";
+import { money } from "@/services/functionService";
 import { RegisteredData } from "@/components/RegisteredData";
 import { completedCardClass } from "@/components/orders/CompletedDetailSections";
 import {
@@ -12,7 +13,7 @@ import {
   INCOME_TABS,
   HISTORY_FILTERS,
   normalizeHistoryFilter,
-} from "@/service/mock/income";
+} from "@/services/mock/income";
 import {
   isCreditRecord,
   QUOTE_FEE,
@@ -26,8 +27,10 @@ import {
   walletPeriodStats,
   walletRecordDayMeta,
   walletRecordIconKey,
-} from "@/service/wallet/walletApi";
-import { loadMoreWallet, loadWallet, useWallet } from "@/hooks/useWallet";
+  loadMoreWallet,
+  loadWallet,
+  useWallet,
+} from "@/hooks/useWallet";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { WalletEmpty, WalletError, WalletLoading, WalletRecordAmount } from "@/pages/wallet/WalletStatus";
 

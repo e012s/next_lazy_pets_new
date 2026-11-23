@@ -8,7 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { third_party_global } from "@/actions/Authenticate";
+import { getGlobal } from "@/actions/Authenticate";
 import { useSession } from "@/context/SessionContext";
 import {
   deleteGlobalData,
@@ -16,7 +16,7 @@ import {
   loadLocale,
   saveGlobalData,
   setGlobalPersistAllowed,
-} from "@/lib/preferences";
+} from "@/library/preferences";
 
 const ThirdPartyGlobalContext = createContext(null);
 
@@ -46,7 +46,7 @@ async function fetchThirdPartyGlobal(locale, { force = false } = {}) {
 
   let inflight = globalInflightByLocale.get(key);
   if (!inflight) {
-    inflight = third_party_global({}, locale)
+    inflight = getGlobal({}, locale)
       .then((result) => {
         if (result?.status && result.data) {
           writeCachedGlobalData(result.data);
@@ -88,33 +88,34 @@ export function ThirdPartyGlobalProvider({ children }) {
     }
   }, [locale, global]);
 
+  if (!authed && (global !== null || isLoading || error !== null)) {
+    setGlobal(null);
+    setIsLoading(false);
+    setError(null);
+  }
+
   useEffect(() => {
     let cancelled = false;
 
     if (!authed) {
       setGlobalPersistAllowed(false);
       deleteGlobalData();
-      setGlobal(null);
-      setIsLoading(false);
-      setError(null);
       globalInflightByLocale.clear();
       return undefined;
     }
 
     setGlobalPersistAllowed(true);
 
-    const cached = readCachedGlobalData();
-    if (cached) {
-      setGlobal(cached);
-      setIsLoading(false);
-      setError(null);
-      return undefined;
-    }
-
-    setIsLoading(true);
-    setError(null);
-
     (async () => {
+      const cached = readCachedGlobalData();
+      if (cached) {
+        setGlobal(cached);
+        setIsLoading(false);
+        setError(null);
+        return;
+      }
+      setIsLoading(true);
+      setError(null);
       try {
         const result = await fetchThirdPartyGlobal(locale);
         if (cancelled) return;

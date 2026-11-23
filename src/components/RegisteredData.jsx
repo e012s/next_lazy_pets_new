@@ -1,7 +1,7 @@
 "use client";
 
 import { useSession } from "@/context/SessionContext";
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 
 export function useNeedsRegistration() {
   const session = useSession();

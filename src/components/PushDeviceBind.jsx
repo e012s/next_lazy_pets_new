@@ -10,9 +10,9 @@ import {
   clearBoundPushToken,
   loadBoundPushToken,
   saveBoundPushToken,
-} from "@/lib/pushDeviceToken";
+} from "@/library/preferences";
 import {
-  device_token,
+  sendDeviceToken,
   USERABLE_TYPE_EXPERT,
 } from "@/actions/Authenticate";
 
@@ -31,7 +31,7 @@ async function bindTokenToServer(tokenValue) {
   if (loadBoundPushToken() === tokenValue) return true;
 
   const info = await Device.getInfo();
-  const res = await device_token({
+  const res = await sendDeviceToken({
     userable_type: USERABLE_TYPE_EXPERT,
     device_token: tokenValue,
     device_type: Capacitor.getPlatform(),
@@ -67,7 +67,9 @@ export function PushDeviceBind() {
   const authenticatedRef = useRef(false);
   const listenersReadyRef = useRef(false);
 
-  authenticatedRef.current = session?.authenticated === true;
+  useEffect(() => {
+    authenticatedRef.current = session?.authenticated === true;
+  });
 
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;

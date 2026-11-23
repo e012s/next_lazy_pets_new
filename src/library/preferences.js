@@ -1,11 +1,74 @@
 import { Capacitor } from "@capacitor/core";
 import appConfig from "../../appconfig.json";
-import { clearRegisteredCategories } from "@/service/catalog/expertCategories";
-import { clearBoundPushToken } from "@/lib/pushDeviceToken";
-import {
-  LEGACY_TOKEN_STORAGE_KEY,
-  WORKSPACE_TOKEN_KEY,
-} from "@/lib/workspaceToken";
+
+/* ── capacitorApp ── */
+
+/** Native shell loads static `out/` and talks to workspace directly (no remote Next URL). */
+export function isCapacitorApp() {
+  return typeof window !== "undefined" && Capacitor.isNativePlatform();
+}
+
+/* ── workspaceToken ── */
+
+/** Same name as HttpOnly cookie (`lp_workspace_token`) on Web BFF. */
+export const WORKSPACE_TOKEN_KEY = "lp_workspace_token";
+
+/** Pre-Preferences native builds used `localStorage` key `token`. */
+export const LEGACY_TOKEN_STORAGE_KEY = "token";
+
+/* ── pushDeviceToken ── */
+
+const STORAGE_KEY = "lp_push_device_token";
+
+export function loadBoundPushToken() {
+  if (typeof window === "undefined") return null;
+  return window.localStorage.getItem(STORAGE_KEY);
+}
+
+export function saveBoundPushToken(token) {
+  if (typeof window === "undefined" || !token) return;
+  window.localStorage.setItem(STORAGE_KEY, String(token));
+}
+
+export function clearBoundPushToken() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(STORAGE_KEY);
+}
+
+/* ── expertCategories ── */
+
+const KEY = "expertRegisteredCategories";
+
+/** @returns {("pet" |"repair")[]} */
+export function loadRegisteredCategories() {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((entry) => entry === "pet" || entry === "repair");
+  } catch {
+    return [];
+  }
+}
+
+/** @param {"pet" |"repair"} category */
+export function addRegisteredCategory(category) {
+  if (typeof window === "undefined") return loadRegisteredCategories();
+  const next = new Set(loadRegisteredCategories());
+  if (category === "pet" || category === "repair") next.add(category);
+  const list = [...next];
+  window.localStorage.setItem(KEY, JSON.stringify(list));
+  return list;
+}
+
+export function clearRegisteredCategories() {
+  if (typeof window === "undefined") return;
+  window.localStorage.removeItem(KEY);
+}
+
+/* ── preferences ── */
 
 function isNative() {
   return typeof window !== "undefined" && Capacitor.isNativePlatform();

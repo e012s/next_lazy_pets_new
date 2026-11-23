@@ -1,7 +1,8 @@
 import axios from "axios";
-import appConfig from "../../../appconfig.json";
-import { isCapacitorApp } from "@/lib/api/capacitorApp";
-import { loadLocale, loadToken } from "@/lib/preferences";
+import appConfig from "../../appconfig.json";
+import { isCapacitorApp, loadLocale, loadToken } from "@/library/preferences";
+
+/* ── Axios ── */
 
 const workspaceBaseUrl = appConfig.apiBaseUrl.replace(/\/$/, "");
 
@@ -47,6 +48,9 @@ for (const method of [
 ]) {
   api[method] = (...args) => client()[method](...args);
 }
+
+/** Direct workspace client (login send-code goes straight to workspace). */
+api.workspace = workspaceApi;
 
 /** Browser: `/api` BFF. Capacitor: workspace + Preferences `lp_workspace_token`. */
 export default api;

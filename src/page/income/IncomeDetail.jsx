@@ -1,8 +1,8 @@
 "use client";
 
-import { getIncome } from "@/service/mock/income";
-import { money } from "@/lib/format";
-import { navigate } from "@/lib/navigation";
+import { getIncome } from "@/services/mock/income";
+import { money } from "@/services/functionService";
+import { navigate } from "@/library/navigation";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 export default function IncomeDetail({ id }) {
   const needsRegistration = useNeedsRegistration();

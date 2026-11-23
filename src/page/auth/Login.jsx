@@ -1,15 +1,14 @@
 "use client";
-import { iconSrc } from "@/icons/sources";
 
+import { iconSrc } from "@/icons/sources";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import useAuthenticate from "@/actions/Authenticate";
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 import { useSession } from "@/context/SessionContext";
 import { AuthToast } from "@/components/AuthToast";
 import { FullPageLoadingGate } from "@/components/FullPageLoadingGate";
-import { useAppPathname } from "@/hooks/useAppPathname";
-import { ensureMinLoadingMs } from "@/hooks/useMinimumLoading";
-import { thirdPartyLoginForm } from "@/lib/thirdPartyLoginForm";
+import { useAppPathname, ensureMinLoadingMs } from "@/hooks/useUi";
+import { thirdPartyLoginForm } from "@/services/functionService";
 
 const LOGIN_PHONE_USE_PREFIX_DEFAULT = false;
 
@@ -36,9 +35,11 @@ export default function Login() {
     setIsLoading(false);
   }
 
-  useLayoutEffect(() => {
+  const [prevPathname, setPrevPathname] = useState(pathname);
+  if (prevPathname !== pathname) {
+    setPrevPathname(pathname);
     if (pathname === "/login") clearForm();
-  }, [pathname]);
+  }
 
   useLayoutEffect(() => {
     const authed = session?.authenticated === true;

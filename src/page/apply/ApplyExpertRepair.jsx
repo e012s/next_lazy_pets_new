@@ -1,4 +1,5 @@
 "use client";
+
 import { iconSrc } from "@/icons/sources";
 import { useRef } from "react";
 import { InPageLoading } from "@/components/Loading";
@@ -16,12 +17,13 @@ import {
 import { DobDatePickerPopover } from "@/components/DobDatePickerPopover";
 import { PhotoBrowseImage } from "@/components/PhotoBrowseImage";
 import { useApplyForm } from "@/pages/apply/applyShared";
-import { submitRepairApplication, validateRepairApplyForm } from "@/service/apply/applyApi";
 import {
+  submitRepairApplication,
+  validateRepairApplyForm,
   emptyRepairFormFromSession,
   repairFormFromSession,
   repairServiceGroupsFromSkills,
-} from "@/service/apply/applyForm";
+} from "@/services/apply";
 
 function serviceContent(item) {
   return typeof item === "string" ? item : item?.content ?? "";

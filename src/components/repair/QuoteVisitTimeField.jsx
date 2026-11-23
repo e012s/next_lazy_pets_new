@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { formatVisitSchedule } from "@/lib/format";
+import { formatVisitSchedule } from "@/services/functionService";
+import { useIsClient } from "@/hooks/useUi";
 import { bumpEndTime, TimeScrollWheels } from "@/components/repair/TimeScrollWheels";
 
 const WEEKDAY_LABELS = ["日", "一", "二", "三", "四", "五", "六"];
@@ -11,18 +12,13 @@ const PANEL_BODY_HEIGHT = "h-[252px]";
 /** Fixed overlay so opening the calendar does not grow the bottom-sheet scroll area. */
 function CalendarFixedPopover({ open, anchorRef, onClose, children }) {
   const popoverRef = useRef(null);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsClient();
   const [pos, setPos] = useState(null);
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  if (!open && pos) setPos(null);
 
   useLayoutEffect(() => {
-    if (!open) {0
-      setPos(null);
-      return;
-    }
+    if (!open) return;
     function updatePosition() {
       const anchor = anchorRef.current;
       if (!anchor) return;

@@ -13,8 +13,7 @@ export const topUpCaptions = {
 };
 
 /**
- * Payment method rows from the design. Only cards added through the 新增信用卡 sheet
- * (Braintree Drop-in) can actually pay; these rows have no backend support.
+ * Payment method rows from the design (UI only; no payment gateway is loaded yet).
  */
 export const paymentMethods = [
   {

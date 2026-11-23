@@ -1,4 +1,4 @@
-import { money } from "@/lib/format";
+import { money } from "@/services/functionService";
 import { QuoteDrawer } from "./QuoteDrawer";
 import { btnMuted, btnPrimary } from "./styles";
 

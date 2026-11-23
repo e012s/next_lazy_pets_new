@@ -1,3 +1,7 @@
+import { Capacitor } from "@capacitor/core";
+
+/* ── format ── */
+
 export function money(amount) {
     const rounded = Math.round(amount);
     const sign = rounded < 0 ? "-" : "";
@@ -116,4 +120,101 @@ export function dobInputSuffix(digitCount) {
     if (digitCount === 7)
         return "D";
     return "";
+}
+
+/* ── pathname ── */
+
+/** `/login/` → `/login` so auth guards match static export (`trailingSlash`). */
+export function normalizePathname(pathname) {
+  if (pathname == null || pathname === "") return "";
+  const path = String(pathname).split("?")[0].split("#")[0];
+  if (path === "/") return "/";
+  const trimmed = path.replace(/\/+$/, "");
+  return trimmed || "/";
+}
+
+/** Non-React listeners (`visibilitychange`, Cap resume). */
+export function readAppPathname() {
+  if (typeof window === "undefined") return "";
+  return normalizePathname(window.location.pathname);
+}
+
+/* ── orderRoutes ── */
+
+/** Unified order detail URL (`/order-details/:orderId`). */
+export function orderDetailPath(orderId, { back } = {}) {
+  const id = encodeURIComponent(String(orderId ?? "").trim());
+  if (!id) return "/order-details";
+  const base = `/order-details/${id}`;
+  if (!back) return base;
+  const q = new URLSearchParams({ back: String(back) });
+  return `${base}?${q}`;
+}
+
+/* ── phoneApi ── */
+
+/** Hong Kong workspace API expects `phone` like `85212345678` (no `+`). */
+export const HK_WORKSPACE_DIAL = "852";
+
+/** Digits only — local HK mobile (8 digits). */
+export function localPhoneDigits(value) {
+  let d = String(value ?? "").replace(/\D/g, "");
+  if (d.startsWith(HK_WORKSPACE_DIAL) && d.length > HK_WORKSPACE_DIAL.length) {
+    d = d.slice(HK_WORKSPACE_DIAL.length);
+  }
+  return d.slice(0, 8);
+}
+
+/** Body field for `third_party_login_*` and related workspace endpoints. */
+export function phoneForWorkspaceApi(localDigits) {
+  const local = localPhoneDigits(localDigits);
+  if (local.length !== 8) return local;
+  return `${HK_WORKSPACE_DIAL}${local}`;
+}
+
+/** Session / UI use 8-digit HK numbers after API returns prefixed `phone`. */
+export function localPhoneFromApi(phone) {
+  return localPhoneDigits(phone);
+}
+
+/* ── workspaceDeviceType ── */
+
+export const LOGIN_VERIFY_DEVICE_TYPE = "1";
+
+export function workspacePlatform() {
+  return Capacitor.getPlatform();
+}
+
+export function workspaceDeviceType() {
+  switch (Capacitor.getPlatform()) {
+    case "android":
+      return "1";
+    case "ios":
+      return "2";
+    case "web":
+      return "3";
+    default:
+      return "4";
+  }
+}
+
+/* ── thirdPartyLoginForm ── */
+
+export function thirdPartyLoginForm({
+  phone,
+  code,
+  device_type,
+  usePrefix = false,
+} = {}) {
+  const local = localPhoneDigits(phone);
+  const phoneValue =
+    usePrefix && local.length === 8 ? phoneForWorkspaceApi(local) : local;
+  const payload = {
+    device_type: device_type ?? LOGIN_VERIFY_DEVICE_TYPE,
+    phone: phoneValue,
+  };
+  if (code != null && String(code).length > 0) {
+    payload.code = String(code);
+  }
+  return payload;
 }

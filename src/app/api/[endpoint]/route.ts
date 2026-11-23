@@ -4,7 +4,7 @@ import { forbiddenOrigin } from "@/server/csrf";
 import { respondAfterThirdPartyVerify } from "@/server/thirdPartyLoginCookies";
 import { clearAuthCookies } from "@/server/authCookies";
 import { retrieveThirdPartyUserProfile } from "@/server/profile";
-import { PROFILE_ENDPOINT } from "@/service/auth/profile";
+import { PROFILE_ENDPOINT } from "@/services/auth";
 import {
   WORKSPACE_TOKEN_COOKIE,
   postRetrieveThirdPartyServices,

@@ -1,7 +1,7 @@
 "use client";
 
-import { resolveListReview } from "@/service/orders/review";
-import { getCompletedPageDetail } from "@/service/mock/orderCompleted";
+import { resolveListReview } from "@/services/orders";
+import { getCompletedPageDetail } from "@/services/mock/orderCompleted";
 import {
   CompletedContactButton,
   CompletedDetailHeader,

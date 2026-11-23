@@ -1,13 +1,17 @@
 "use client";
 
-import { getAssignment } from "@/service/mock/assignments";
+import { useOrderReports } from "@/hooks/useOrders";
+import { reportsToEntries } from "@/services/orders";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import CompletedPetDetail from "@/pages/orders/CompletedPetDetail";
 import CompletedRepairDetail from "@/pages/orders/CompletedRepairDetail";
 
-export default function PetCompletedDetail({ id }) {
+export default function PetCompletedDetail({ order }) {
   const needsRegistration = useNeedsRegistration();
-  const assignment = id ? getAssignment(id) : undefined;
+  const reports = useOrderReports(order?.id);
+  const assignment = order
+    ? { ...order, completedDetail: { reports: reportsToEntries(reports.list) } }
+    : undefined;
 
   if (needsRegistration) {
     return (

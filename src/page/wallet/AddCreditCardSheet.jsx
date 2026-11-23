@@ -1,96 +1,108 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useLockBodyScroll } from "@/hooks/useLockBodyScroll";
-import { retrieveThirdPartyWallet } from "@/service/wallet/walletApi";
-import { applyWalletNumbers } from "@/hooks/useWallet";
-import { dropinPaymentLabel, loadBraintreeDropin } from "@/lib/braintreeDropin";
-import { WalletError, WalletLoading } from "./WalletStatus";
+import { useState } from "react";
+import { useLockBodyScroll } from "@/hooks/useUi";
 
-/** One client-token request per open, shared across React Strict Mode's double effect. */
-let tokenInflight = null;
-function fetchClientToken() {
-  if (!tokenInflight) {
-    tokenInflight = retrieveThirdPartyWallet({ perPage: 1, withClientToken: true });
-    tokenInflight.finally(() => {
-      setTimeout(() => {
-        tokenInflight = null;
-      }, 0);
-    });
+const inputClass =
+  "h-11 w-full rounded-xl border border-line bg-white px-3 text-field font-normal text-foreground outline-none placeholder:text-placeholder focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/15";
+
+function digitsOnly(value) {
+  return String(value ?? "").replace(/\D/g, "");
+}
+
+function formatCardNumber(value) {
+  const digits = digitsOnly(value).slice(0, 19);
+  return digits.replace(/(\d{4})(?=\d)/g, "$1 ").trim();
+}
+
+function formatExpiry(value) {
+  const digits = digitsOnly(value).slice(0, 4);
+  if (digits.length <= 1) return digits;
+  if (digits.length === 2) {
+    const mm = Number(digits);
+    if (mm === 0) return digits.slice(0, 1);
+    if (mm > 12) return digits.slice(0, 1);
+    return digits;
   }
-  return tokenInflight;
+  let mm = Number(digits.slice(0, 2));
+  if (mm < 1) mm = 1;
+  if (mm > 12) mm = 12;
+  const month = String(mm).padStart(2, "0");
+  return `${month}/${digits.slice(2)}`;
+}
+
+function cardBrand(digits) {
+  if (digits.startsWith("4")) return "Visa";
+  if (/^5[1-5]/.test(digits) || /^2[2-7]/.test(digits)) return "Mastercard";
+  return "信用卡";
+}
+
+function cardDetailFromDigits(digits) {
+  const last4 = digits.slice(-4);
+  if (last4.length < 4) return "信用卡";
+  return `${cardBrand(digits)} •••• ${last4}`;
+}
+
+function expiryValid(expiry) {
+  const match = String(expiry).match(/^(\d{2})\/(\d{2})$/);
+  if (!match) return false;
+  const month = Number(match[1]);
+  const yy = Number(match[2]);
+  if (month < 1 || month > 12) return false;
+  if (Number.isNaN(yy)) return false;
+  const year = 2000 + yy;
+  const now = new Date();
+  const monthStart = new Date(year, month - 1, 1);
+  const thisMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  return monthStart >= thisMonthStart;
 }
 
 /**
  * @param {{ onClose: () => void; onAdded: (method: { id: string; label: string; detail: string; icon: string }) => void }} props
  */
 export function AddCreditCardSheet({ onClose, onAdded }) {
-  const containerRef = useRef(null);
-  const dropinRef = useRef(null);
-  const [setup, setSetup] = useState({ status: "loading", error: "" });
-  const [attempt, setAttempt] = useState(0);
-  const [saving, setSaving] = useState(false);
+  const [number, setNumber] = useState("");
+  const [expiry, setExpiry] = useState("");
+  const [cvc, setCvc] = useState("");
+  const [name, setName] = useState("");
   const [error, setError] = useState("");
 
   useLockBodyScroll(true);
 
-  /* Card fields are Braintree Drop-in (hosted iframes) — card data never touches our app. */
-  useEffect(() => {
-    let cancelled = false;
-    let instance = null;
-    (async () => {
-      const res = await fetchClientToken();
-      if (cancelled) return;
-      if (!res.ok || !res.data.clientToken) {
-        setSetup({ status: "error", error: res.message || "未能載入付款服務，請稍後再試。" });
-        return;
-      }
-      applyWalletNumbers(res.data);
-      try {
-        const dropin = await loadBraintreeDropin();
-        if (cancelled || !containerRef.current) return;
-        containerRef.current.innerHTML = "";
-        instance = await dropin.create({
-          authorization: res.data.clientToken,
-          container: containerRef.current,
-          locale: "zh_HK",
-          card: { cardholderName: { required: true } },
-        });
-        if (cancelled) {
-          instance.teardown().catch(() => {});
-          return;
-        }
-        dropinRef.current = instance;
-        setSetup({ status: "ready", error: "" });
-      } catch {
-        if (!cancelled) setSetup({ status: "error", error: "未能載入付款服務，請稍後再試。" });
-      }
-    })();
-    return () => {
-      cancelled = true;
-      dropinRef.current = null;
-      if (instance) instance.teardown().catch(() => {});
-    };
-  }, [attempt]);
-
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault();
-    const instance = dropinRef.current;
-    if (!instance || saving) return;
-    setSaving(true);
-    try {
-      const payload = await instance.requestPaymentMethod();
-      onAdded({
-        id: `card-${payload.nonce}`,
-        label: "信用卡",
-        detail: dropinPaymentLabel(payload),
-        icon: "/icons/payment-method/credit-card.svg",
-        nonce: payload.nonce,
-      });
-    } catch {
-      setError("請輸入有效的信用卡資料。");
-      setSaving(false);
+    const digits = digitsOnly(number);
+    const cvcDigits = digitsOnly(cvc);
+
+    if (digits.length < 13) {
+      setError("請輸入有效的信用卡號碼。");
+      return;
     }
+    if (!expiryValid(expiry)) {
+      const mm = Number(digitsOnly(expiry).slice(0, 2));
+      if (mm > 12 || mm < 1) {
+        setError("月份須為 01 至 12。");
+      } else {
+        setError("請輸入有效的到期日（MM/YY），且不可早於本月。");
+      }
+      return;
+    }
+    if (cvcDigits.length < 3 || cvcDigits.length > 4) {
+      setError("請輸入有效的安全碼（CVC）。");
+      return;
+    }
+    if (!name.trim()) {
+      setError("請輸入持卡人姓名。");
+      return;
+    }
+
+    const last4 = digits.slice(-4);
+    onAdded({
+      id: `card-${last4}-${Date.now()}`,
+      label: "信用卡",
+      detail: cardDetailFromDigits(digits),
+      icon: "/icons/payment-method/credit-card.svg",
+    });
   }
 
   return (
@@ -111,21 +123,84 @@ export function AddCreditCardSheet({ onClose, onAdded }) {
         <h2 id="add-card-title" className="text-[17px] font-medium text-[#4d5257]">
           新增信用卡
         </h2>
-        <p className="mt-1 text-[13px] text-[#797979]">資料只會用於本次增值付款。</p>
+        <p className="mt-1 text-[13px] text-[#797979]">資料只會用於本次增值付款（示範）。</p>
 
         <form className="mt-5 space-y-4" onSubmit={submit} autoComplete="off" noValidate>
-          {setup.status === "loading" ? <WalletLoading className=" py-6" /> : null}
-          {setup.status === "error" ? (
-            <WalletError
-              message={setup.error}
-              onRetry={() => {
-                setSetup({ status: "loading", error: "" });
-                setAttempt((n) => n + 1);
+          <div>
+            <label className="text-sm text-[#797979]" htmlFor="wallet-add-card-number">
+              卡號
+            </label>
+            <input
+              id="wallet-add-card-number"
+              name="wallet-add-card-number"
+              className={`${inputClass} mt-1.5 tracking-wide`}
+              inputMode="numeric"
+              autoComplete="off"
+              placeholder="1234 5678 9012 3456"
+              value={number}
+              onChange={(event) => {
+                setNumber(formatCardNumber(event.target.value));
+                setError("");
               }}
-              className=" px-0 py-6"
             />
-          ) : null}
-          <div ref={containerRef} className={setup.status === "ready" ? "" : "hidden"} />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="text-sm text-[#797979]" htmlFor="wallet-add-card-expiry">
+                到期日
+              </label>
+              <input
+                id="wallet-add-card-expiry"
+                name="wallet-add-card-expiry"
+                className={`${inputClass} mt-1.5`}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="MM/YY"
+                value={expiry}
+                onChange={(event) => {
+                  setExpiry(formatExpiry(event.target.value));
+                  setError("");
+                }}
+              />
+            </div>
+            <div>
+              <label className="text-sm text-[#797979]" htmlFor="wallet-add-card-cvc">
+                安全碼
+              </label>
+              <input
+                id="wallet-add-card-cvc"
+                name="wallet-add-card-cvc"
+                className={`${inputClass} mt-1.5`}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="CVC"
+                maxLength={4}
+                value={cvc}
+                onChange={(event) => {
+                  setCvc(digitsOnly(event.target.value).slice(0, 4));
+                  setError("");
+                }}
+              />
+            </div>
+          </div>
+          <div>
+            <label className="text-sm text-[#797979]" htmlFor="wallet-add-card-name">
+              持卡人姓名
+            </label>
+            <input
+              id="wallet-add-card-name"
+              name="wallet-add-card-name"
+              className={`${inputClass} mt-1.5`}
+              autoComplete="off"
+              required
+              placeholder="與信用卡相同"
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                setError("");
+              }}
+            />
+          </div>
 
           {error ? (
             <p role="alert" className="text-sm text-[#d95959]">
@@ -143,8 +218,7 @@ export function AddCreditCardSheet({ onClose, onAdded }) {
             </button>
             <button
               type="submit"
-              disabled={setup.status !== "ready" || saving}
-              className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className="inline-flex h-11 w-full items-center justify-center rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               儲存
             </button>

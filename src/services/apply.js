@@ -1,0 +1,1151 @@
+import { primeSessionCache } from "@/context/SessionContext";
+import {
+  sessionFromProfileResponse,
+  PET_VISIT_SERVICES_FALLBACK,
+  REPAIR_SERVICE_GROUPS_FALLBACK,
+} from "@/services/auth";
+import { phone as formatPhoneDisplay, validateDob } from "@/services/functionService";
+import { applyThirdParties } from "@/actions/Authenticate";
+
+/* ── applyStatus ── */
+
+/* ── Role chooser + application status per service ── */
+
+const ROLE_ROUTE = {
+  1: {
+    id: "repair",
+    href: "/apply/repair",
+    next: "下一步：選擇維修子服務",
+    detailFallback: "15種子服務",
+    iconKey: "apply-repair",
+  },
+  2: {
+    id: "pet",
+    href: "/apply/pet",
+    next: "下一步：選擇寵物子服務",
+    detailFallback: "8種子服務",
+    iconKey: "apply-pet",
+  },
+};
+
+function label(value) {
+  if (typeof value === "string") return value.trim();
+  if (value && typeof value === "object") {
+    return String(value.name ?? value.title ?? "").trim();
+  }
+  return "";
+}
+
+function totalsBySkillId(global) {
+  const map = new Map();
+  const list = global?.total;
+  if (!Array.isArray(list)) return map;
+  for (const entry of list) {
+    const skillId = Number(entry?.id);
+    if (!skillId) continue;
+    const count = Number(entry?.total);
+    if (Number.isFinite(count) && count > 0) {
+      map.set(skillId, count);
+    }
+  }
+  return map;
+}
+
+function mapSkillToChoice(skill, subCount) {
+  const skillId = Number(skill?.id);
+  const route = ROLE_ROUTE[skillId];
+  if (!route) return null;
+
+  const title =
+    label(skill.name) || (skillId === 1 ? "維修安裝服務" : "寵物服務");
+  const count = Number(subCount);
+  const detail =
+    Number.isFinite(count) && count > 0
+      ? `${count}種子服務`
+      : route.detailFallback;
+
+  return {
+    skillId,
+    id: route.id,
+    title,
+    detail,
+    href: route.href,
+    next: route.next,
+    icon: route.iconKey,
+  };
+}
+
+/** `retrieve_third_party_skills` + `third_party_global.total` */
+export function applyRoleChoicesFromSkills(services, global) {
+  if (!Array.isArray(services) || services.length === 0) return [];
+  const totals = totalsBySkillId(global);
+  return services
+    .map((skill) => {
+      const skillId = Number(skill?.id);
+      const subCount = totals.get(skillId);
+      return mapSkillToChoice(skill, subCount);
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.skillId - b.skillId);
+}
+
+/** 已有申請紀錄的 service id（1 申請中／2 啟用／3 停用仍顯示，可查看或再申請視情況）。 */
+export function serviceApplicationFromProfile(profile, serviceId) {
+  const rows = profile?.services;
+  if (!Array.isArray(rows)) return null;
+  const row = rows.find(
+    (entry) => Number(entry?.service) === Number(serviceId),
+  );
+  if (!row) return null;
+  const status =
+    row?.status != null && Number.isFinite(Number(row.status))
+      ? Number(row.status)
+      : 1;
+  return {
+    status,
+    statusName: String(row?.statusName ?? row?.status_name ?? "").trim(),
+    serviceName: String(row?.serviceName ?? row?.service_name ?? "").trim(),
+  };
+}
+
+export function applyRoleChoicesWithApplication(choices, profile) {
+  if (!Array.isArray(choices)) return [];
+  return choices.map((choice) => {
+    const application = serviceApplicationFromProfile(profile, choice.skillId);
+    const submittedHref = `/apply/submitted?service=${choice.skillId}`;
+    return {
+      ...choice,
+      application,
+      href:
+        application?.status === 1 || application?.status === 2
+          ? submittedHref
+          : choice.href,
+      actionLabel:
+        application?.status === 1
+          ? "查看申請進度"
+          : application?.status === 2
+            ? "查看已啟用服務"
+            : choice.next,
+    };
+  });
+}
+
+/* ── Submitted summary + step bars ── */
+
+function serviceRowFromList(rows, serviceId) {
+  if (!Array.isArray(rows) || rows.length === 0) return null;
+  const match = rows.find((row) => Number(row?.service) === Number(serviceId));
+  return match ?? rows[rows.length - 1];
+}
+
+function serviceRowForApply(user, serviceId) {
+  return serviceRowFromList(user?.services, serviceId);
+}
+
+function skillsByTitleHint(skills, hint) {
+  if (!Array.isArray(skills)) return [];
+  const needle = String(hint);
+  return skills.filter((row) => String(row?.title ?? "").includes(needle));
+}
+
+function areaLabels(user) {
+  const areas = user?.service_area;
+  if (!Array.isArray(areas)) return [];
+  return areas
+    .map((row) => {
+      if (typeof row === "string") return row.trim();
+      if (!row || typeof row !== "object") return "";
+      return String(row.name ?? row.code ?? "").trim();
+    })
+    .filter(Boolean);
+}
+
+function serviceName(row) {
+  return row?.service_name ?? row?.serviceName ?? "";
+}
+
+function statusName(row) {
+  if (!row) return "";
+  const name = String(row?.status_name ?? row?.statusName ?? "").trim();
+  return name || "申請中";
+}
+
+/** Map API / session user shape to submitted page summary. */
+function buildSubmittedSummaryFromUser(user, serviceId) {
+  const kind = Number(serviceId) === 1 ? "repair" : "pet";
+  const svc = serviceRowForApply(user, serviceId);
+  const skills = Array.isArray(svc?.skills) ? svc.skills : [];
+  const areas = areaLabels(user);
+  const idCard = user?.identity_card;
+
+  if (kind === "repair") {
+    const selectable = skills.filter((row) => row?.content);
+    return {
+      kind,
+      category: serviceName(svc) || "維修安裝服務",
+      statusName: statusName(svc),
+      serviceCount: selectable.length,
+      serviceLabels: selectable.map((row) => row.content).join("、"),
+      regionCount: areas.length,
+      regionLabels: areas.join("、"),
+      applicantName: String(user?.name ?? "").trim(),
+      idUploaded: Boolean(idCard?.front && idCard?.back),
+      licenseFilled: Array.isArray(user?.certificates)
+        ? user.certificates.length
+        : 0,
+      licenseMax: 3,
+      photoCount: Array.isArray(user?.extra_info) ? user.extra_info.length : 0,
+    };
+  }
+
+  const visitSkills = skillsByTitleHint(skills, "上客人");
+  const boardingSkills = skillsByTitleHint(skills, "去你屋");
+  const sizeSkills = skillsByTitleHint(skills, "體型");
+  const capSkills = skillsByTitleHint(skills, "最多接");
+  const visitCount = visitSkills.length + boardingSkills.length;
+  const boardingCap = capSkills[0]?.content ?? null;
+  const boardingSelected = boardingSkills.length > 0;
+
+  return {
+    kind,
+    category: serviceName(svc) || "寵物服務",
+    statusName: statusName(svc),
+    serviceCount: visitCount,
+    serviceLabels: [...visitSkills, ...boardingSkills]
+      .map((row) => row.content)
+      .filter(Boolean)
+      .join("、"),
+    regionCount: areas.length,
+    regionLabels: areas.join("、"),
+    sizeCount: sizeSkills.length,
+    sizeLabels: sizeSkills.map((row) => row.content).join("、"),
+    boardingCap: boardingSelected ? boardingCap : null,
+    boardingPickup: null,
+    applicantName: String(user?.name ?? "").trim(),
+    idUploaded: Boolean(idCard?.front && idCard?.back),
+    boardingLicenseUploaded: boardingSelected
+      ? Array.isArray(user?.certificates) && user.certificates.length > 0
+      : null,
+    certificateCount: Array.isArray(user?.certificates)
+      ? user.certificates.length
+      : 0,
+  };
+}
+
+function userShapeFromSession(session) {
+  const profile = session?.profile;
+  if (!profile) return null;
+  return {
+    name: profile.name,
+    identity_card: {
+      front: profile.identityCardFront,
+      back: profile.identityCardBack,
+    },
+    service_area: profile.serviceAreas,
+    services: (profile.services ?? []).map((row) => ({
+      service: row.service,
+      status: row.status,
+      service_name: row.serviceName,
+      status_name: row.statusName,
+      skills: row.skills ?? [],
+    })),
+    certificates: profile.certificates ?? [],
+    extra_info: profile.extraInfo ?? [],
+  };
+}
+
+const STEP_PENDING = [
+  { n: "1", label: "提交申請", state: "active" },
+  { n: "2", label: "審批中", state: "upcoming" },
+  { n: "3", label: "未驗證", state: "upcoming" },
+];
+
+const STEP_IN_REVIEW = [
+  { n: "1", label: "提交申請", state: "done" },
+  { n: "2", label: "審批中", state: "active" },
+  { n: "3", label: "未驗證", state: "upcoming" },
+];
+
+const STEP_ENABLED = [
+  { n: "1", label: "提交申請", state: "done" },
+  { n: "2", label: "審批中", state: "done" },
+  { n: "3", label: "已驗證", state: "active" },
+];
+
+function summaryHasApplication(summary) {
+  if (!summary) return false;
+  if (summary.statusName === "申請中" || summary.statusName === "啟用") {
+    return true;
+  }
+  return (
+    Number(summary.serviceCount) > 0 ||
+    Number(summary.regionCount) > 0 ||
+    summary.idUploaded === true
+  );
+}
+
+/** 摘要頁步驟條（與下方摘要同一來源；summary 優先） */
+export function buildApplySubmittedStepperSteps(session, serviceId, summary) {
+  if (summaryHasApplication(summary)) {
+    return summary?.statusName === "啟用" ? STEP_ENABLED : STEP_IN_REVIEW;
+  }
+
+  const row =
+    serviceRowForApply(userShapeFromSession(session), serviceId) ??
+    serviceRowFromList(session?.profile?.services, serviceId);
+  if (!row) {
+    return session?.applySubmitMessage ? STEP_IN_REVIEW : STEP_PENDING;
+  }
+
+  const status =
+    row.status != null && Number.isFinite(Number(row.status))
+      ? Number(row.status)
+      : 1;
+  const name = statusName(row);
+  if (status === 2 || name === "啟用") return STEP_ENABLED;
+  return STEP_IN_REVIEW;
+}
+
+/**
+ * 申請表單步驟條（`/apply/pet`、`/apply/repair`，含 `?edit=1`）。
+ * 只看 profile `services` 裡同一個 service id：1 申請中 → 審批中；2 啟用 → 已驗證；
+ * 無紀錄／其他（例如 3 停用、重新申請）→ 提交申請。
+ */
+export function buildApplyFormStepperSteps(session, serviceId) {
+  const application = serviceApplicationFromProfile(session?.profile, serviceId);
+  if (application?.status === 2) return STEP_ENABLED;
+  if (application?.status === 1) return STEP_IN_REVIEW;
+  return STEP_PENDING;
+}
+
+export function buildSubmittedSummaryFromSession(session, serviceId) {
+  const user = userShapeFromSession(session);
+  if (!user) return null;
+  const summary = buildSubmittedSummaryFromUser(user, serviceId);
+  if (session?.applySubmitMessage) {
+    summary.message = session.applySubmitMessage;
+  } else if (summary.statusName === "申請中") {
+    summary.message = "申請審批中";
+  } else if (summary.statusName === "啟用") {
+    summary.message = "服務已啟用";
+  } else {
+    summary.message = "申請已提交";
+  }
+  return summary;
+}
+
+/** 提交成功：用 API `data.user` 更新 session，供提交成功页读取（不用 sessionStorage）。 */
+export function primeSessionAfterApply(currentSession, apiResult, serviceId) {
+  const user = apiResult?.data?.user;
+  const parsed = sessionFromProfileResponse({
+    status: true,
+    data: { user },
+  });
+  const next = {
+    ...(currentSession?.authenticated ? currentSession : {}),
+    ...parsed,
+    phone: currentSession?.phone ?? parsed.phone,
+    applySubmitMessage: apiResult?.message ?? "申請已提交",
+    lastAppliedServiceId: Number(serviceId),
+  };
+  primeSessionCache(next);
+  return next;
+}
+
+/* ── applyForm ── */
+
+/* ── Skills API → form catalog ── */
+
+function skillById(services, skillId) {
+  if (!Array.isArray(services)) return null;
+  return services.find((row) => Number(row?.id) === skillId) ?? null;
+}
+
+function normalizeSkillItem(raw) {
+  if (typeof raw === "string") {
+    return { content: raw.trim(), isNeedCert: false };
+  }
+  if (!raw || typeof raw !== "object") return null;
+  const content = String(raw.content ?? raw.name ?? "").trim();
+  if (!content) return null;
+  return {
+    content,
+    isNeedCert: raw.is_need_cert === true,
+  };
+}
+
+function normalizeSkillGroup(group) {
+  if (!group || typeof group !== "object") return null;
+  const title = String(group.title ?? "").trim();
+  const items = Array.isArray(group.items)
+    ? group.items.map(normalizeSkillItem).filter(Boolean)
+    : [];
+  if (!title || items.length === 0) return null;
+  return { title, items };
+}
+
+function normalizeSkillGroups(groups) {
+  if (!Array.isArray(groups)) return [];
+  return groups.map(normalizeSkillGroup).filter(Boolean);
+}
+
+function findGroup(groups, hint) {
+  const needle = String(hint ?? "").trim();
+  if (!needle) return null;
+  return (
+    groups.find((group) => group.title.includes(needle)) ??
+    groups.find((group) => needle.includes(group.title)) ??
+    null
+  );
+}
+
+/** Service id 1 — grouped pills for repair apply form. */
+export function repairServiceGroupsFromSkills(services) {
+  const repair = skillById(services, 1);
+  const groups = normalizeSkillGroups(repair?.groups);
+  if (groups.length === 0) {
+    return REPAIR_SERVICE_GROUPS_FALLBACK.map((group) => ({
+      title: group.title,
+      items: group.items.map((content) => ({ content, isNeedCert: false })),
+    }));
+  }
+  return groups;
+}
+
+const PET_SIZE_FALLBACK = ["小型/貓", "中型狗", "大型狗"];
+const PET_BOARDING_CAP_FALLBACK = ["一隻", "兩隻", "三隻+"];
+
+/** Service id 2 — sections for pet apply form. */
+export function petApplyCatalogFromSkills(services) {
+  const pet = skillById(services, 2);
+  const groups = normalizeSkillGroups(pet?.groups);
+
+  const visitGroup =
+    findGroup(groups, "上客人") ??
+    (groups[0]
+      ? { title: groups[0].title, items: groups[0].items }
+      : {
+          title: "你上客人屋企",
+          items: PET_VISIT_SERVICES_FALLBACK.map((content) => ({
+            content,
+            isNeedCert: false,
+          })),
+        });
+
+  const boardingGroup =
+    findGroup(groups, "去你屋") ??
+    ({
+      title: "寵物去你屋",
+      items: [{ content: "寄宿服務", isNeedCert: true }],
+    });
+
+  const sizeGroup =
+    findGroup(groups, "體型") ??
+    ({
+      title: "可接受寵物體型",
+      items: PET_SIZE_FALLBACK.map((content) => ({ content, isNeedCert: false })),
+    });
+
+  const capGroup =
+    findGroup(groups, "最多接") ??
+    ({
+      title: "寄宿同時最多接幾多",
+      items: PET_BOARDING_CAP_FALLBACK.map((content) => ({
+        content,
+        isNeedCert: false,
+      })),
+    });
+
+  const visitContents = visitGroup.items.map((item) => item.content);
+  const boardingItem =
+    boardingGroup.items.find((item) => item.content.includes("寄宿")) ??
+    boardingGroup.items[0] ??
+    { content: "寄宿服務", isNeedCert: true };
+
+  return {
+    visitGroup,
+    boardingGroup: { ...boardingGroup, primary: boardingItem },
+    sizeGroup,
+    capGroup,
+    visitServices: visitContents,
+    boardingService: boardingItem.content,
+    boardingNeedsCert: boardingItem.isNeedCert,
+    petSizes: sizeGroup.items.map((item) => item.content),
+    boardingCaps: capGroup.items.map((item) => item.content),
+  };
+}
+
+/* ── Basic fields from the profile session ── */
+
+function regionLabel(item) {
+  if (typeof item === "string") return item.trim();
+  if (!item || typeof item !== "object") return "";
+  return String(item.name ?? item.label ?? item.title ?? "").trim();
+}
+
+function formatDateBirthForForm(raw) {
+  if (raw == null || raw === "") return "";
+  const s = String(raw).trim();
+  const match = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (!match) return s;
+  const month = match[2].padStart(2, "0");
+  const day = match[3].padStart(2, "0");
+  return `${match[1]}/${month}/${day}`;
+}
+
+function globalRegionRows(global) {
+  const raw = global?.regions ?? global?.region;
+  return Array.isArray(raw) ? raw : [];
+}
+
+/** Profile `service_area` → region codes for apply form (`HK`, `KLN`, …). */
+function regionsFromProfile(profile, global) {
+  const areas = profile?.serviceAreas;
+  if (!Array.isArray(areas) || areas.length === 0) return [];
+
+  const rows = globalRegionRows(global);
+  const mapped = [];
+
+  for (const entry of areas) {
+    const raw =
+      entry != null && typeof entry === "object"
+        ? String(entry.code ?? entry.name ?? "").trim()
+        : String(entry ?? "").trim();
+    if (!raw) continue;
+
+    const byCode = rows.find((row) => String(row?.code ?? "") === raw);
+    if (byCode?.code) {
+      mapped.push(String(byCode.code));
+      continue;
+    }
+    const byName = rows.find(
+      (row) => regionLabel(row) === raw || String(row?.name ?? "") === raw,
+    );
+    if (byName?.code) {
+      mapped.push(String(byName.code));
+      continue;
+    }
+    mapped.push(raw);
+  }
+
+  return [...new Set(mapped)];
+}
+
+/** Name / phone / dob / company / regions / avatars from session profile (API user). */
+export function applyBasicFieldsFromSession(session, global) {
+  const profile = session?.profile;
+  const digits = String(session?.phone ?? profile?.phone ?? "").replace(/\D/g, "");
+  const localPhone = digits.length > 8 ? digits.slice(-8) : digits;
+
+  return {
+    name: profile?.name ?? "",
+    phone: localPhone.length === 8 ? formatPhoneDisplay(localPhone) : "",
+    dob: formatDateBirthForForm(profile?.dateBirth ?? ""),
+    company: profile?.companyName ?? "",
+    region: regionsFromProfile(profile, global),
+    profilePreview: profile?.profileImage ?? "",
+    profileFile: null,
+    idFrontPreview: profile?.identityCardFront ?? "",
+    idFrontFile: null,
+    idBackPreview: profile?.identityCardBack ?? "",
+    idBackFile: null,
+  };
+}
+
+/* ── Prefill from an existing application ── */
+
+function skillsForService(profile, serviceId) {
+  const row = profile?.services?.find(
+    (entry) => Number(entry?.service) === Number(serviceId),
+  );
+  return Array.isArray(row?.skills) ? row.skills : [];
+}
+
+function skillsWithTitleHint(skills, hint) {
+  return skills.filter((row) => String(row?.title ?? "").includes(hint));
+}
+
+const boardingPickupOptions = ["可以提供", "唔提供"];
+
+export function petFormFromSession(session, catalog, global) {
+  const basics = applyBasicFieldsFromSession(session, global);
+  const skills = skillsForService(session?.profile, 2);
+  const {
+    visitGroup,
+    boardingGroup,
+    sizeGroup,
+    capGroup,
+    boardingService,
+  } = catalog;
+
+  const visitPool = new Set(visitGroup?.items?.map((i) => i.content) ?? []);
+  const boardingPool = new Set(
+    boardingGroup?.items?.map((i) => i.content) ?? [boardingService],
+  );
+
+  const selectedServices = skills
+    .map((row) => row?.content)
+    .filter(
+      (content) => content && (visitPool.has(content) || boardingPool.has(content)),
+    );
+
+  const sizes = skillsWithTitleHint(skills, "體型")
+    .map((row) => row.content)
+    .filter(Boolean);
+  const boardingCap =
+    skillsWithTitleHint(skills, "最多接").find((row) => row?.content)?.content ??
+    "";
+
+  return {
+    ...basics,
+    services: [...new Set(selectedServices)],
+    sizes: [...new Set(sizes)],
+    boardingCap,
+    boardingPickup: boardingPickupOptions[0],
+    boardingLicensePreview: "",
+    boardingLicenseFile: null,
+    boardingLicenseNo: "",
+    boardingLicenseExpiry: "",
+    certificates: [],
+    agree: false,
+    error: "",
+    dobError: "",
+    dobCalendarOpen: false,
+    nextCertId: 1,
+  };
+}
+
+export function repairFormFromSession(session, serviceGroups, global) {
+  const basics = applyBasicFieldsFromSession(session, global);
+  const skills = skillsForService(session?.profile, 1);
+  const allowed = new Set();
+  for (const group of serviceGroups) {
+    for (const raw of group.items ?? []) {
+      const label =
+        typeof raw === "string" ? raw : String(raw?.content ?? "").trim();
+      if (label) allowed.add(label);
+    }
+  }
+  const services = skills
+    .map((row) => row?.content)
+    .filter((content) => content && allowed.has(content));
+
+  return {
+    ...basics,
+    services: [...new Set(services)],
+    licenses: [
+      { id: 1, name: "", years: "", photoPreview: "", photoFile: null },
+    ],
+    projectPhotos: [],
+    agree: false,
+    error: "",
+    dobError: "",
+    nextLicenseId: 3,
+    dobCalendarOpen: false,
+  };
+}
+
+export function shouldPrefillExistingApplication(session, serviceId) {
+  const application = serviceApplicationFromProfile(session?.profile, serviceId);
+  return application?.status === 1 || application?.status === 2;
+}
+
+/** 新申請：只帶 profile 基本資料，技能不預選。 */
+export function emptyPetFormFromSession(session, catalog, global) {
+  const filled = petFormFromSession(session, catalog, global);
+  return {
+    ...filled,
+    services: [],
+    sizes: [],
+    boardingCap: "",
+  };
+}
+
+export function emptyRepairFormFromSession(session, serviceGroups, global) {
+  const filled = repairFormFromSession(session, serviceGroups, global);
+  return { ...filled, services: [] };
+}
+
+/* ── applyApi ── */
+
+/* ── Skill JSON sent with the application ── */
+
+function itemLabel(item) {
+  return typeof item === "string" ? item : String(item?.content ?? "").trim();
+}
+
+/** 新格式 `skill`：`[{"service":1,"content":[{"title","content"},…]}]` */
+export function buildRepairSkillJson(serviceGroups, selectedServices) {
+  const picked = new Set(selectedServices);
+  const content = [];
+  for (const group of serviceGroups) {
+    const title = String(group?.title ?? "").trim();
+    if (!title) continue;
+    for (const raw of group.items ?? []) {
+      const label = itemLabel(raw);
+      if (!label || !picked.has(label)) continue;
+      content.push({ title, content: label });
+    }
+  }
+  return JSON.stringify([{ service: 1, content }]);
+}
+
+export function buildPetSkillJson(catalog, form) {
+  const content = [];
+  const {
+    visitGroup,
+    boardingGroup,
+    sizeGroup,
+    capGroup,
+    boardingService,
+  } = catalog;
+  const selected = new Set(form.services ?? []);
+
+  for (const label of selected) {
+    if (visitGroup?.items?.some((row) => row.content === label)) {
+      content.push({ title: visitGroup.title, content: label });
+    } else if (label === boardingService) {
+      content.push({ title: boardingGroup.title, content: label });
+    }
+  }
+  for (const label of form.sizes ?? []) {
+    content.push({ title: sizeGroup.title, content: label });
+  }
+  if (selected.has(boardingService) && form.boardingCap) {
+    content.push({ title: capGroup.title, content: form.boardingCap });
+  }
+  return JSON.stringify([{ service: 2, content }]);
+}
+
+export function repairSelectionNeedsCertificate(serviceGroups, selectedServices) {
+  const picked = new Set(selectedServices);
+  for (const group of serviceGroups) {
+    for (const raw of group.items ?? []) {
+      const label = itemLabel(raw);
+      if (!label || !picked.has(label)) continue;
+      if (raw?.isNeedCert) return true;
+    }
+  }
+  return false;
+}
+
+/* ── Form validation + FormData helpers ── */
+
+/**
+ * 申請專家：必填欄位、錯誤文案、表單校驗、multipart 輔助
+ * （維護請只改此檔；提交組包見下方 Submit 區）
+ */
+// ─── 錯誤文案（與下方校驗一一對應）────────────────────────────
+export const APPLY_ERRORS = {
+  name: "請填寫姓名。",
+  phone: "請輸入 8 位電話號碼。",
+  profileImage: "請上載個人相片。",
+  idCards: "請上載香港身份證正面同背面。",
+  idCardsResubmit: "請重新上載香港身份證正面同背面。",
+  agree: "請先同意服務條款及私隱政策。",
+  petRegion: "請揀主要服務地區。",
+  petServices: "請揀至少一項寵物服務。",
+  petSizes: "請揀可接受體型。",
+  repairRegion: "請揀主要服務地區。",
+  repairServices: "請揀至少一項服務。",
+  boardingCap: "請揀寄宿同時最多接幾多隻。",
+  boardingLicense: "提供寄宿服務須上載動物寄養所牌照。",
+  boardingLicenseNo: "提供寄宿服務須填寫牌照號碼。",
+  boardingLicenseExpiry: "請輸入有效的牌照到期日（YYYY/MM/DD）。",
+  repairCert: "所選服務須上載相關證書或牌照。",
+  boardingCertUpload: "寄宿服務須上載動物寄養所牌照。",
+};
+
+/**
+ * 必填速查（實際邏輯在 validate* / submit*Application）
+ * - form：前端 form 欄位
+ * - key：apply_third_parties multipart 欄位名
+ */
+export const APPLY_REQUIRED = {
+  /** 每次提交（寵物／維修） */
+  always: ["name", "phone", "agree"],
+  /** shouldSendApplyBasicFields(session) 時才驗證並送 multipart */
+  basic: [
+    { form: "dob", key: "date_birth" },
+    { form: "region", key: "service_area[]" },
+    {
+      form: ["idFrontPreview", "idBackPreview"],
+      key: ["identity_card_front", "identity_card_back"],
+    },
+    { form: ["profilePreview", "profileFile"], key: "profile_image" },
+    { form: "name", key: "name" },
+    { form: "company", key: "company_name", optional: true },
+  ],
+  /** 頭像必填條件（見 isProfileImageRequired） */
+  profileImageWhen: ["shouldSendApplyBasicFields", "isProfileImageRequired"],
+  pet: ["region", "services", "sizes"],
+  petBoarding: [
+    { form: "boardingCap", when: "boardingSelected", note: "skill capGroup.title" },
+    {
+      form: ["boardingLicensePreview", "boardingLicenseFile"],
+      key: "certificate",
+      when: "boardingNeedsCert",
+    },
+    { form: "boardingLicenseNo", key: "license_name", when: "boardingNeedsCert" },
+    { form: "boardingLicenseExpiry", when: "boardingNeedsCert" },
+  ],
+  repair: ["region", "services"],
+  repairCert: {
+    when: "repairSelectionNeedsCertificate",
+    form: "licenses (photoPreview / photoFile)",
+    key: "certificate",
+  },
+  /** 每次 POST 必帶的 multipart 欄位 */
+  submitKeys: ["skill"],
+};
+
+// ─── Session / 上傳輔助 ───────────────────────────────────────
+export function shouldSendApplyBasicFields(session) {
+  if (session?.needBasicInfo === true) return true;
+  const services = session?.profile?.services;
+  return !Array.isArray(services) || services.length === 0;
+}
+
+function isProfileImageRequired(session) {
+  if (shouldSendApplyBasicFields(session)) return true;
+  const url = String(session?.profile?.profileImage ?? "").trim();
+  return !url;
+}
+
+function hasProfileImageCandidate(form) {
+  if (form?.profileFile instanceof File) return true;
+  return Boolean(String(form?.profilePreview ?? "").trim());
+}
+
+export async function fileFromPreview(preview, filename, storedFile) {
+  if (storedFile instanceof File) return storedFile;
+  if (!preview) return null;
+  try {
+    const res = await fetch(preview);
+    const blob = await res.blob();
+    const type = blob.type || "image/jpeg";
+    return new File([blob], filename, { type });
+  } catch {
+    return null;
+  }
+}
+
+export function dobToApiDate(dob) {
+  const s = String(dob ?? "").trim();
+  const m = s.match(/^(\d{4})\/(\d{2})\/(\d{2})$/);
+  if (!m) return s;
+  return `${m[1]}-${m[2]}-${m[3]}`;
+}
+
+export async function appendProfileImageField(formData, form, { required = false } = {}) {
+  const profile = await fileFromPreview(
+    form.profilePreview,
+    "profile.jpg",
+    form.profileFile,
+  );
+  if (profile) {
+    formData.append("profile_image", profile);
+    return true;
+  }
+  if (required) throw new Error(APPLY_ERRORS.profileImage);
+  return false;
+}
+
+// ─── 校驗 ───────────────────────────────────────────────────
+function fail(message, extra = {}) {
+  return { ok: false, message, ...extra };
+}
+
+function pass() {
+  return { ok: true };
+}
+
+function chain(checks) {
+  for (const run of checks) {
+    const result = run();
+    if (!result.ok) return result;
+  }
+  return pass();
+}
+
+export function firstLicenseWithUpload(licenses) {
+  if (!Array.isArray(licenses)) return null;
+  return (
+    licenses.find((row) => row?.photoFile instanceof File) ??
+    licenses.find((row) => row?.photoPreview) ??
+    null
+  );
+}
+
+function validateApplyBasicSection(session, form) {
+  const sendBasic = shouldSendApplyBasicFields(session);
+  return chain([
+    () =>
+      isProfileImageRequired(session) && !hasProfileImageCandidate(form)
+        ? fail(APPLY_ERRORS.profileImage)
+        : pass(),
+    () =>
+      !String(form?.name ?? "").trim() ? fail(APPLY_ERRORS.name) : pass(),
+    () => {
+      const digits = String(form?.phone ?? "").replace(/\s/g, "");
+      return /^\d{8}$/.test(digits) ? pass() : fail(APPLY_ERRORS.phone);
+    },
+    () => {
+      if (!sendBasic) return pass();
+      const dobCheck = validateDob(form.dob);
+      return dobCheck.ok
+        ? pass()
+        : fail(dobCheck.message, { dobError: dobCheck.message });
+    },
+  ]);
+}
+
+/** 身份證區（在服務範圍之後） */
+function validateApplyIdSection(session, form) {
+  if (!shouldSendApplyBasicFields(session)) return pass();
+  if (form.idFrontPreview && form.idBackPreview) return pass();
+  return fail(APPLY_ERRORS.idCards);
+}
+
+function validateAgree(form) {
+  return form.agree ? pass() : fail(APPLY_ERRORS.agree);
+}
+
+/** 順序：基本資料 → 地區 → 服務 → 體型 → 寄宿 → 身份證 → 寄宿牌照 → 條款 */
+export function validatePetApplyForm(session, form, catalog) {
+  const boardingSelected = form.services?.includes(catalog.boardingService);
+
+  return chain([
+    () => validateApplyBasicSection(session, form),
+    () =>
+      form.region.length === 0 ? fail(APPLY_ERRORS.petRegion) : pass(),
+    () =>
+      form.services.length === 0 ? fail(APPLY_ERRORS.petServices) : pass(),
+    () => (form.sizes.length === 0 ? fail(APPLY_ERRORS.petSizes) : pass()),
+    () =>
+      boardingSelected && !form.boardingCap
+        ? fail(APPLY_ERRORS.boardingCap)
+        : pass(),
+    () => validateApplyIdSection(session, form),
+    () => {
+      if (!boardingSelected || !catalog.boardingNeedsCert) return pass();
+      if (!form.boardingLicensePreview && !form.boardingLicenseFile) {
+        return fail(APPLY_ERRORS.boardingLicense);
+      }
+      if (!String(form.boardingLicenseNo ?? "").trim()) {
+        return fail(APPLY_ERRORS.boardingLicenseNo);
+      }
+      const expiryCheck = validateDob(form.boardingLicenseExpiry);
+      if (!expiryCheck.ok) {
+        return fail(APPLY_ERRORS.boardingLicenseExpiry);
+      }
+      return pass();
+    },
+    () => validateAgree(form),
+  ]);
+}
+
+export function validateRepairApplyForm(session, form, serviceGroups) {
+  return chain([
+    () => validateApplyBasicSection(session, form),
+    () =>
+      form.region.length === 0 ? fail(APPLY_ERRORS.repairRegion) : pass(),
+    () =>
+      form.services.length === 0 ? fail(APPLY_ERRORS.repairServices) : pass(),
+    () => validateApplyIdSection(session, form),
+    () => {
+      if (!repairSelectionNeedsCertificate(serviceGroups, form.services)) {
+        return pass();
+      }
+      const license = firstLicenseWithUpload(form.licenses);
+      if (license?.photoPreview || license?.photoFile) return pass();
+      return fail(APPLY_ERRORS.repairCert);
+    },
+    () => validateAgree(form),
+  ]);
+}
+
+export function assertPetApplyForm(session, form, catalog) {
+  const result = validatePetApplyForm(session, form, catalog);
+  if (!result.ok) throw new Error(result.message);
+}
+
+export function assertRepairApplyForm(session, form, serviceGroups) {
+  const result = validateRepairApplyForm(session, form, serviceGroups);
+  if (!result.ok) throw new Error(result.message);
+}
+
+/* ── Submit (`apply_third_parties`) ── */
+
+
+function appendServiceAreas(formData, regionCodes) {
+  for (const code of regionCodes ?? []) {
+    const value = String(code ?? "").trim();
+    if (value) formData.append("service_area[]", value);
+  }
+}
+
+/** Repair apply → workspace `apply_third_parties`. */
+export async function submitRepairApplication({
+  session,
+  form,
+  serviceGroups,
+}) {
+  try {
+    assertRepairApplyForm(session, form, serviceGroups);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "申請提交失敗";
+    return { status: false, message };
+  }
+
+  const skill = buildRepairSkillJson(serviceGroups, form.services);
+  return submitApplyFormData(async (formData) => {
+    formData.append("skill", skill);
+
+    const sendBasic = shouldSendApplyBasicFields(session);
+    if (sendBasic) {
+      formData.append("name", form.name.trim());
+      if (form.company?.trim()) {
+        formData.append("company_name", form.company.trim());
+      }
+      const dob = dobToApiDate(form.dob);
+      if (dob) formData.append("date_birth", dob);
+      appendServiceAreas(formData, form.region);
+
+      const idFront = await fileFromPreview(
+        form.idFrontPreview,
+        "identity_card_front.jpg",
+        form.idFrontFile,
+      );
+      const idBack = await fileFromPreview(
+        form.idBackPreview,
+        "identity_card_back.jpg",
+        form.idBackFile,
+      );
+      if (!idFront || !idBack) {
+        throw new Error(APPLY_ERRORS.idCardsResubmit);
+      }
+      formData.append("identity_card_front", idFront);
+      formData.append("identity_card_back", idBack);
+
+      await appendProfileImageField(formData, form, { required: true });
+    } else if (form.profileFile instanceof File) {
+      await appendProfileImageField(formData, form, { required: true });
+    }
+
+    const needsCert = repairSelectionNeedsCertificate(
+      serviceGroups,
+      form.services,
+    );
+    const license = firstLicenseWithUpload(form.licenses);
+    if (needsCert || license) {
+      const cert = await fileFromPreview(
+        license?.photoPreview,
+        "certificate.jpg",
+        license?.photoFile,
+      );
+      if (needsCert && !cert) {
+        throw new Error(APPLY_ERRORS.repairCert);
+      }
+      if (cert) {
+        formData.append("certificate", cert);
+        if (license?.name?.trim()) {
+          formData.append("license_name", license.name.trim());
+        }
+        if (license?.years?.trim()) {
+          formData.append("years_of_experience", license.years.trim());
+        }
+      }
+    }
+  });
+}
+
+/** Pet apply → workspace `apply_third_parties`. */
+export async function submitPetApplication({ session, form, catalog }) {
+  try {
+    assertPetApplyForm(session, form, catalog);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "申請提交失敗";
+    return { status: false, message };
+  }
+
+  const skill = buildPetSkillJson(catalog, form);
+  return submitApplyFormData(async (formData) => {
+    formData.append("skill", skill);
+
+    const sendBasic = shouldSendApplyBasicFields(session);
+    if (sendBasic) {
+      formData.append("name", form.name.trim());
+      if (form.company?.trim()) {
+        formData.append("company_name", form.company.trim());
+      }
+      const dob = dobToApiDate(form.dob);
+      if (dob) formData.append("date_birth", dob);
+      appendServiceAreas(formData, form.region);
+
+      const idFront = await fileFromPreview(
+        form.idFrontPreview,
+        "identity_card_front.jpg",
+        form.idFrontFile,
+      );
+      const idBack = await fileFromPreview(
+        form.idBackPreview,
+        "identity_card_back.jpg",
+        form.idBackFile,
+      );
+      if (!idFront || !idBack) {
+        throw new Error(APPLY_ERRORS.idCardsResubmit);
+      }
+      formData.append("identity_card_front", idFront);
+      formData.append("identity_card_back", idBack);
+
+      await appendProfileImageField(formData, form, { required: true });
+    } else if (form.profileFile instanceof File) {
+      await appendProfileImageField(formData, form, { required: true });
+    }
+
+    const boardingSelected = form.services?.includes(catalog.boardingService);
+    if (boardingSelected && catalog.boardingNeedsCert) {
+      const cert = await fileFromPreview(
+        form.boardingLicensePreview,
+        "boarding_license.jpg",
+        form.boardingLicenseFile,
+      );
+      if (!cert) {
+        throw new Error(APPLY_ERRORS.boardingCertUpload);
+      }
+      formData.append("certificate", cert);
+      if (form.boardingLicenseNo?.trim()) {
+        formData.append("license_name", form.boardingLicenseNo.trim());
+      }
+    }
+
+    const extraCert = form.certificates?.find(
+      (row) => row?.photoFile || row?.photoPreview,
+    );
+    if (extraCert && !formData.has("certificate")) {
+      const cert = await fileFromPreview(
+        extraCert.photoPreview,
+        "certificate.jpg",
+        extraCert.photoFile,
+      );
+      if (cert) {
+        formData.append("certificate", cert);
+        if (extraCert.name?.trim()) {
+          formData.append("license_name", extraCert.name.trim());
+        }
+      }
+    }
+  });
+}
+
+async function submitApplyFormData(appendFields) {
+  const formData = new FormData();
+  try {
+    await appendFields(formData);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "申請提交失敗";
+    return { status: false, message };
+  }
+  return applyThirdParties(formData);
+}

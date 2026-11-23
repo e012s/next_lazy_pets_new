@@ -1,5 +1,5 @@
 import WalletSuccessScreen from "./WalletSuccessScreen";
-import { frame } from "@/lib/frame";
+import { frame } from "@/library/frame";
 
 export const metadata = { title: "增值成功" };
 

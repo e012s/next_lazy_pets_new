@@ -1,6 +1,9 @@
 import { Suspense } from "react";
 import { InPageLoading } from "@/components/Loading";
 import { Screen } from "@/components/Screen";
+
+/* ── frame ── */
+
 export function frame(title, backHref, label, child, hideBack = false) {
   return (
     <Suspense

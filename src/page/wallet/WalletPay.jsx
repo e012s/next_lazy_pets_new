@@ -1,12 +1,18 @@
 "use client";
-import { iconSrc } from "@/icons/sources";
 
+import { iconSrc } from "@/icons/sources";
 import { useState } from "react";
-import { paymentMethods } from "@/service/mock/wallet";
-import { formatReceiptTime, thirdPartyWalletTopUp, walletMoney } from "@/service/wallet/walletApi";
-import { applyWalletNumbers, loadWallet, useWallet } from "@/hooks/useWallet";
-import { money } from "@/lib/format";
-import { navigate } from "@/lib/navigation";
+import { paymentMethods } from "@/services/mock/wallet";
+import {
+  formatReceiptTime,
+  thirdPartyWalletTopUp,
+  walletMoney,
+  applyWalletNumbers,
+  loadWallet,
+  useWallet,
+} from "@/hooks/useWallet";
+import { money } from "@/services/functionService";
+import { navigate } from "@/library/navigation";
 import { RegisteredData, useNeedsRegistration } from "@/components/RegisteredData";
 import { AddCreditCardSheet } from "./AddCreditCardSheet";
 
@@ -40,13 +46,10 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
       return;
     }
     const picked = methods.find((item) => item.id === method);
-    /* Only cards added via 新增信用卡 (Braintree Drop-in) carry a nonce the API can charge. */
+    /* 只有帶 payment_method_nonce 的付款方式才會調用 third_party_wallet_top_up；
+       目前未接入付款網關（不載入 Braintree），所以不扣款、不顯示假的「增值成功」。 */
     if (!picked.nonce) {
-      setError(
-        picked.id === "card"
-          ? "請先「新增信用卡」以完成付款。"
-          : `暫未支援${picked.label}付款，請使用信用卡。`,
-      );
+      setError("線上付款暫未開通，未有扣款。");
       return;
     }
     setSubmitting(true);

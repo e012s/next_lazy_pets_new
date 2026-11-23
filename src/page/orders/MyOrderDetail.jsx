@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
-import { getAssignment } from "@/service/mock/assignments";
-import { getBoardingNotice } from "@/service/mock/boardingNotices";
-import { navigate } from "@/lib/navigation";
-import { money } from "@/lib/format";
+import { getBoardingNotice } from "@/services/mock/boardingNotices";
+import { navigate } from "@/library/navigation";
+import { money } from "@/services/functionService";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import {
@@ -18,11 +17,13 @@ import {
   useNeedsRegistration,
 } from "@/components/RegisteredData";
 import {
+  quotePriceLabel,
   repairDetailFromAssignment,
+  reportsToLogs,
   resolveMyOrderDetailLayout,
-} from "@/service/orders/detailModel";
+} from "@/services/orders";
 import { BoardingNoticeSheet } from "@/components/orders/BoardingNoticeSheet";
-import { useOrderServiceLive } from "@/hooks/useOrderServiceLive";
+import { useMyQuote, useOrderReports, useOrderServiceLive } from "@/hooks/useOrders";
 
 const detailEase = "duration-500 ease-[cubic-bezier(0.33,1,0.68,1)]";
 const detailGridMotion = `grid transition-[grid-template-rows] ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
@@ -244,7 +245,11 @@ function DailyPhotoLog({ assignment }) {
   );
 }
 
-function BoardingDetail({ assignment }) {
+function BoardingDetail({ assignment: base }) {
+  /* 每日日誌 = 自己上傳的報告（retrieve_third_party_order_reports），用 created_at 分日 */
+  const reports = useOrderReports(base.id);
+  const pendingToday = base.status === "in_progress" && !reports.loading;
+  const assignment = { ...base, logs: reportsToLogs(reports.list, { pendingToday }) };
   const rows = assignment.detailRows ?? [];
   const fee = assignment.fee;
   const boarding = assignment.status === "in_progress";
@@ -397,7 +402,9 @@ function BoardingDetail({ assignment }) {
 
 function RepairDetail({ assignment }) {
   const [detailsOpen, setDetailsOpen] = useState(true);
-  const detail = repairDetailFromAssignment(assignment);
+  /* 你的報價 = retrieve_third_party_quotes 裡這張單的報價 */
+  const { quote } = useMyQuote(assignment.id);
+  const detail = repairDetailFromAssignment({ ...assignment, quoteMain: quotePriceLabel(quote) });
 
   return (
     <div className="space-y-4 px-[15px] py-4">
@@ -573,10 +580,9 @@ function DefaultDetail({ assignment }) {
   );
 }
 
-export default function MyOrderDetail({ id }) {
+export default function MyOrderDetail({ order }) {
   const { apply: applyService } = useOrderServiceLive();
-  const raw = id ? getAssignment(id) : undefined;
-  const assignment = raw ? applyService(raw) : undefined;
+  const assignment = order ? applyService(order) : undefined;
   const needsRegistration = useNeedsRegistration();
 
   if (needsRegistration) {

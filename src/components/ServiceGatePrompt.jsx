@@ -1,6 +1,6 @@
 "use client";
 
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 
 /** Shown when `data.service === false` from the new-orders pool API. */
 export function ServiceGatePrompt({

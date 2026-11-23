@@ -1,6 +1,6 @@
 "use client";
 
-import { navigate } from "@/lib/navigation";
+import { navigate } from "@/library/navigation";
 
 export default function NotFound() {
   return (

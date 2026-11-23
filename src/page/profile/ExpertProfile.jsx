@@ -2,15 +2,15 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { iconSrc } from "@/icons/sources";
-import { clientLogout } from "@/lib/api/authClient";
+import { logout } from "@/actions/Authenticate";
 import {
   primeSessionCache,
   useRefreshSession,
   useSession,
 } from "@/context/SessionContext";
-import { accountFor } from "@/service/mock/accounts";
-import { loadRegisteredCategories } from "@/service/catalog/expertCategories";
-import { navigate } from "@/lib/navigation";
+import { accountFor } from "@/services/mock/accounts";
+import { loadRegisteredCategories } from "@/library/preferences";
+import { navigate } from "@/library/navigation";
 import { ApplySummaryChip } from "@/components/apply/applyUi";
 import appConfig from "../../../appconfig.json";
 
@@ -134,7 +134,6 @@ export default function ExpertProfile() {
   const canAddCategory =
     registered &&
     (!registeredServiceIds.has(1) || !registeredServiceIds.has(2));
-  const hasPendingApplication = serviceChips.some((row) => !row.active);
 
   const areaText = useMemo(() => serviceAreaText(profile), [profile]);
   const idUploaded = Boolean(
@@ -180,10 +179,10 @@ export default function ExpertProfile() {
 
   const [loggingOut, setLoggingOut] = useState(false);
 
-  async function logout() {
+  async function handleLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
-    await clientLogout();
+    await logout();
     primeSessionCache({ authenticated: false });
     navigate("/login", "replace");
   }
@@ -237,7 +236,8 @@ export default function ExpertProfile() {
             加入更多服務類別
           </button>
         ) : null}
-        {!canAddCategory && registered && hasPendingApplication ? (
+        {/* 已登記（包括兩項都已啟用）都可以補充資料 */}
+        {!canAddCategory && registered ? (
           <button
             type="button"
             onClick={() => navigate("/apply/role")}
@@ -286,7 +286,7 @@ export default function ExpertProfile() {
       <button
         type="button"
         disabled={loggingOut}
-        onClick={logout}
+        onClick={handleLogout}
         className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-[#dfe3e6] bg-white px-4 text-[16px] font-medium text-[#d95959] transition active:bg-[#f3f5f7] disabled:opacity-60"
       >
         {loggingOut ? "登出中…" : "登出"}
