@@ -13,7 +13,8 @@
     "start": "next start",
     "lint": "eslint",
     "sync:f7-icons": "mkdir -p public/fonts && cp node_modules/framework7-icons/fonts/Framework7Icons-Regular.woff2 node_modules/framework7-icons/fonts/Framework7Icons-Regular.woff node_modules/framework7-icons/fonts/Framework7Icons-Regular.ttf public/fonts/",
-    "assets:generate": "capacitor-assets generate --assetPath public/assets"
+    "assets:generate": "capacitor-assets generate --assetPath public/assets",
+    "cap:icons": "capacitor-assets generate"
   },
   "dependencies": {
     "@capacitor/app": "^7.1.2",

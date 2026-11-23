@@ -42,6 +42,13 @@ npx cap open ios
 npx cap open android
 ```
 
+App 图标/启动图源文件在 `public/assets/`（根目录 `assets` 是指向它的符号链接）。生成命令：
+
+```bash
+npm run cap:icons
+# 或 npm run assets:generate
+```
+
 浏览器开发仍用 `npm run dev`（走本机 `/api` BFF）。Workers 部署仍用 `npm run build:cf`。
 
 ## Cloudflare Workers (Next + OpenNext)
