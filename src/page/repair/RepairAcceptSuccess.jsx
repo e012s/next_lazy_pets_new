@@ -3,6 +3,7 @@ import { iconSrc } from "@/icons/sources";
 
 import { useRouter } from "next/navigation";
 import { navigate } from "@/lib/navigation";
+import { orderDetailPath } from "@/lib/orderRoutes";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { orderDetailCardClass } from "@/components/OrderBlocks";
@@ -44,7 +45,7 @@ export default function RepairAcceptSuccess({ id }) {
   }
 
   function offerQuote() {
-    router.replace(`/repair/${job.id}`);
+    router.replace(orderDetailPath(job.id));
     openQuote();
   }
 

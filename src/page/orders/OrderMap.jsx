@@ -3,6 +3,7 @@ import { iconSrc } from "@/icons/sources";
 
 import { getAssignment } from "@/service/mock/assignments";
 import { navigate } from "@/lib/navigation";
+import { orderDetailPath } from "@/lib/orderRoutes";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 export default function OrderMap({ id }) {
   const needsRegistration = useNeedsRegistration();
@@ -34,7 +35,7 @@ export default function OrderMap({ id }) {
     <a href={maps} className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" target="_blank" rel="noreferrer">
       用 Google 地圖開啟
     </a>
-    <button type="button" onClick={() => navigate(`/orders/${assignment.id}`)} className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-brand bg-white px-4 text-title font-medium text-brand transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+    <button type="button" onClick={() => navigate(orderDetailPath(assignment.id, { back: "/orders" }))} className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-brand bg-white px-4 text-title font-medium text-brand transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
       返回訂單
     </button>
   </div>);

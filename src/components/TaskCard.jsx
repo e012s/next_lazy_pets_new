@@ -10,6 +10,7 @@ import {
   findTaskRowListClass,
 } from "@/components/findTasks/FindTaskCardRow";
 import { navigate } from "@/lib/navigation";
+import { orderDetailPath } from "@/lib/orderRoutes";
 function KindIcon({ kind }) {
   if (kind === "repair") return null;
   const key = kind === "boarding" ? "pet-boarding" : "pet-walk";
@@ -55,7 +56,7 @@ export function TaskCard({ task }) {
         <button
           type="button"
           className={findTaskOutlineBtn}
-          onClick={() => navigate(`/tasks/${task.id}`)}
+          onClick={() => navigate(orderDetailPath(task.id))}
         >
           查看訂單詳情
         </button>

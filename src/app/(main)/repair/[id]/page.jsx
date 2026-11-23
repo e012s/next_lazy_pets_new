@@ -1,26 +1,14 @@
-import { notFound } from "next/navigation";
-import { Screen } from "@/components/Screen";
-import OrderDetail from "@/pages/orders/OrderDetail";
-import { repairJob } from "@/service/mock/repair";
-import { frame } from "@/lib/frame";
+import { redirect } from "next/navigation";
 
-export const metadata = { title: "維修訂單詳情" };
+export const dynamicParams = true;
 
 export function generateStaticParams() {
-  return [{ id: repairJob.id }];
+  return [];
 }
 
-export default function Page({ params }) {
-  return frame("維修訂單詳情", "/find", "載入訂單…", <Body params={params} />);
-}
-
-async function Body({ params }) {
+export default async function Page({ params, searchParams }) {
   const { id } = await params;
-  if (id !== repairJob.id) notFound();
-
-  return (
-    <Screen title="訂單詳情" backHref="/find">
-      <OrderDetail variant="repair" id={id} />
-    </Screen>
-  );
+  const query = await searchParams;
+  const qs = new URLSearchParams(query).toString();
+  redirect(qs ? `/order-details/${id}?${qs}` : `/order-details/${id}`);
 }

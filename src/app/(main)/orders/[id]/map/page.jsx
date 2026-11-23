@@ -14,7 +14,7 @@ async function Body({ params }) {
     const { id } = await params;
     if (!getAssignment(id))
         notFound();
-    return (<Screen title="地圖" backHref={`/orders/${id}`}>
+    return (<Screen title="地圖" backHref={`/order-details/${id}?back=${encodeURIComponent("/orders")}`}>
       <OrderMap id={id}/>
     </Screen>);
 }

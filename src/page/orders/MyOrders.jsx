@@ -1,6 +1,7 @@
 "use client";
 import { iconSrc } from "@/icons/sources";
 import { navigate } from "@/lib/navigation";
+import { orderDetailPath } from "@/lib/orderRoutes";
 import { useEffect, useMemo } from "react";
 import { listMyOrders } from "@/service/mock/assignments";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
@@ -182,7 +183,7 @@ export default function MyOrders() {
                 <p className="whitespace-pre-line text-[14px] font-normal leading-5 text-[#797979]">{orderSubtitleLine(order)}</p>
               </div>
             ) : (
-              <button type="button" onClick={() => navigate(`/orders/${order.id}`)} className="flex min-w-0 flex-1 flex-col gap-1 text-left">
+              <button type="button" onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))} className="flex min-w-0 flex-1 flex-col gap-1 text-left">
                 <h2 className="text-[16px] font-bold leading-6 text-[#4d5257]">{order.title} · {order.code}</h2>
                 <p className="whitespace-pre-line text-[14px] font-normal leading-5 text-[#797979]">{orderSubtitleLine(order)}</p>
               </button>
@@ -228,7 +229,7 @@ export default function MyOrders() {
             {order.tab === "upcoming" ? (
               <button
                 type="button"
-                onClick={() => navigate(`/orders/${order.id}`)}
+                onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
                 className={outlineBtn}
               >
                 查看訂單詳情
@@ -236,7 +237,7 @@ export default function MyOrders() {
             ) : order.tab === "done" ? (
               <button
                 type="button"
-                onClick={() => navigate(`/orders/${order.id}`)}
+                onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
                 className={doneOutlineBtn}
               >
                 查看訂單詳情及報告
@@ -249,7 +250,7 @@ export default function MyOrders() {
                   className={outlineBtn}
                 />
                 {order.kind === "boarding" ? (
-                  <button type="button" onClick={() => navigate(`/orders/${order.id}`)} className={outlineBtn}>
+                  <button type="button" onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))} className={outlineBtn}>
                     更新日誌
                   </button>
                 ) : order.status === "in_progress" ? (

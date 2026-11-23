@@ -2,6 +2,7 @@
 import { iconSrc } from "@/icons/sources";
 
 import { navigate } from "@/lib/navigation";
+import { orderDetailPath } from "@/lib/orderRoutes";
 import { useRepairQuote } from "@/components/repair/RepairQuoteProvider";
 import { repairJob } from "@/service/mock/repair";
 import { money } from "@/lib/format";
@@ -64,7 +65,11 @@ export function RepairJobCard({ job: jobProp }) {
         </FindTaskCardRow>
       </ul>
       <div className={findTaskCardActionsClass}>
-        <button type="button" className={findTaskOutlineBtn} onClick={() => navigate(`/repair/${job.id}`)}>
+        <button
+          type="button"
+          className={findTaskOutlineBtn}
+          onClick={() => navigate(orderDetailPath(job.id))}
+        >
           查看訂單詳情
         </button>
         {quoted ? (

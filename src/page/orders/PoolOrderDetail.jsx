@@ -1,60 +1,44 @@
 "use client";
-import { iconSrc } from "@/icons/sources";
 
-import { navigate } from "@/lib/navigation";
 import { useLayoutEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { navigate } from "@/lib/navigation";
 import { FeeCard, InfoRow, orderDetailCardClass } from "@/components/OrderBlocks";
 import { PhotoRow } from "@/components/PhotoRow";
 import { ShellNotice } from "@/components/ShellNotice";
 import { useRepairQuote } from "@/components/repair/RepairQuoteProvider";
-import { resolveOrderDetail } from "@/service/orders/detailModel";
-import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
+import { OrderDetailHeaderIcon } from "@/components/orders/detail/OrderDetailHeaderIcon";
 
 const detailEase = "duration-500 ease-[cubic-bezier(0.33,1,0.68,1)]";
 const detailGridMotion = `grid transition-[grid-template-rows] ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
 const detailFadeMotion = `transition-opacity ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
 const chevronMotion = `transition-transform ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
 
-function HeaderKindIcon({ kind }) {
-  if (kind === "repair") return <img src={iconSrc["repair-ac"]} alt="" aria-hidden className="inline-block object-contain size-12 shrink-0" />;
-  if (kind === "boarding") return <img src={iconSrc["pet-boarding"]} alt="" aria-hidden className="inline-block object-contain size-12 shrink-0" />;
-  return <img src={iconSrc["pet-walk"]} alt="" aria-hidden className="inline-block object-contain size-12 shrink-0" />;
-}
-
 /**
- * @param {{ variant: "pet" | "boarding" |"repair"; id?: string }} props
+ * Find-task pool detail (pre-accept). `model` from `resolveOrderDetail` until API maps.
+ * @param {{ orderId: string; model: object; layout?: string }} props
  */
-export default function OrderDetail({ variant, id }) {
+export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
   const pathname = usePathname();
   const [detailsOpen, setDetailsOpen] = useState(true);
   const { openQuote } = useRepairQuote();
-  const needsRegistration = useNeedsRegistration();
-  const model = resolveOrderDetail(variant, id);
+  const repair = layout === "repair";
+  const boarding = layout === "boarding";
+  const headerKind = repair ? "repair" : boarding ? "boarding" : "walk";
 
   useLayoutEffect(() => {
     setDetailsOpen(true);
-  }, [pathname, id]);
-
-  if (needsRegistration) {
-    return (
-      <div className="space-y-3 px-5 py-4">
-        <RegisterDataPrompt afterRegistered="即可查看訂單。" />
-      </div>
-    );
-  }
+  }, [pathname, orderId]);
 
   if (!model) {
-    const message =
-      variant === "repair" ? "找不到這張維修訂單。" : "找不到這張寵物訂單。";
-    return <p className="px-4 py-8 text-sm text-[#797979]">{message}</p>;
+    return <p className="px-4 py-8 text-sm text-[#797979]">找不到這張訂單。</p>;
   }
 
   return (
     <div className="space-y-3 px-5 py-4">
       <section className="px-1">
         <div className="flex gap-3">
-          <HeaderKindIcon kind={model.headerIcon} />
+          <OrderDetailHeaderIcon kind={headerKind} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-[15px] font-medium text-[#4d5257]">
@@ -78,7 +62,7 @@ export default function OrderDetail({ variant, id }) {
             {model.metaLines.map((line, index) => (
               <p
                 key={line}
-                className={`text-[13px] leading-5 text-[#797979] ${index === 0 ? " mt-1" : " mt-0.5"} ${variant === "boarding" && index === 1 ? " text-[#0091b2]" : ""}`}
+                className={`text-[13px] leading-5 text-[#797979] ${index === 0 ? " mt-1" : " mt-0.5"} ${boarding && index === 1 ? " text-[#0091b2]" : ""}`}
               >
                 {line}
               </p>
@@ -151,15 +135,27 @@ export default function OrderDetail({ variant, id }) {
       ) : null}
 
       <div>
-        {variant === "repair" ? (
-          <button type="button" className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" onClick={openQuote}>
+        {repair ? (
+          <button
+            type="button"
+            className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            onClick={openQuote}
+          >
             確認接單
-            <i className="f7-icons size-4" aria-hidden>chevron_right</i>
+            <i className="f7-icons size-4" aria-hidden>
+              chevron_right
+            </i>
           </button>
         ) : (
-          <button type="button" onClick={() => navigate(model.confirmHref, "replace")} className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+          <button
+            type="button"
+            onClick={() => navigate(model.confirmHref, "replace")}
+            className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
             確認接單
-            <i className="f7-icons size-4" aria-hidden>chevron_right</i>
+            <i className="f7-icons size-4" aria-hidden>
+              chevron_right
+            </i>
           </button>
         )}
       </div>

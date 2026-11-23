@@ -16,6 +16,7 @@ import {
   homeUpcomingTotal,
 } from "@/service/mock/home";
 import { navigate } from "@/lib/navigation";
+import { orderDetailPath } from "@/lib/orderRoutes";
 import { primeSessionCache } from "@/context/SessionContext";
 import { clientLogout } from "@/lib/api/authClient";
 import { BottomNav } from "@/components/BottomNav";
@@ -285,7 +286,7 @@ export default function HomeScreen() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => navigate(`/orders/${item.orderId}`)}
+                    onClick={() => navigate(orderDetailPath(item.orderId, { back: "/orders" }))}
                     className={`flex w-full items-center gap-3 px-3 py-3 text-left${index > 0 ? " border-t border-[#eef1f4]" : ""}`}
                   >
                     <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#dff3f8]">
@@ -374,7 +375,7 @@ export default function HomeScreen() {
                         <button
                           type="button"
                           className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-brand px-3 text-[14px] font-medium text-white transition active:bg-brand-active"
-                          onClick={() => navigate(`/orders/${order.orderId}`)}
+                          onClick={() => navigate(orderDetailPath(order.orderId, { back: "/orders" }))}
                         >
                           {order.detailLabel}
                         </button>
