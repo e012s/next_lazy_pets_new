@@ -21,15 +21,16 @@ export const paymentMethods = [
     label: "信用卡",
     detail: "Visa •••• 4242",
     icon: "/icons/payment-method/credit-card.svg",
-  },
-  {
-    id: "fps",
-    label: "轉數快 FPS",
-    icon: "/icons/payment-method/alipay.svg",
-  },
-  {
-    id: "alipay",
-    label: "AlipayHK",
-    icon: "/icons/payment-method/fps.svg",
-  },
+  }
+  // ,
+  // {
+  //   id: "fps",
+  //   label: "轉數快 FPS",
+  //   icon: "/icons/payment-method/alipay.svg",
+  // },
+  // {
+  //   id: "alipay",
+  //   label: "AlipayHK",
+  //   icon: "/icons/payment-method/fps.svg",
+  // },
 ];
