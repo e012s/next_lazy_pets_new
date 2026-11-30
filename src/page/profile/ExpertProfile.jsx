@@ -64,7 +64,7 @@ function formatBirthDate(raw) {
 }
 
 function serviceAreaText(profile) {
-  const areas = profile?.serviceAreas;
+  const areas = profile?.service_area;
   if (!Array.isArray(areas) || areas.length === 0) return "";
   return areas
     .map((row) => {
@@ -109,7 +109,7 @@ export default function ExpertProfile() {
   const role = session?.role ?? account?.role ?? "pet";
   const profile = session?.profile;
   const displayName = profile?.name || "—";
-  const avatarSrc = profile?.profileImage ? profile.profileImage : iconSrc["avatar"];
+  const avatarSrc = profile?.profile_image ? profile.profile_image : iconSrc["avatar"];
 
   useEffect(() => {
     void refreshSession();
@@ -137,7 +137,7 @@ export default function ExpertProfile() {
 
   const areaText = useMemo(() => serviceAreaText(profile), [profile]);
   const idUploaded = Boolean(
-    profile?.identityCardFront && profile?.identityCardBack,
+    profile?.identity_card?.front && profile?.identity_card?.back,
   );
   const certificateCount = Array.isArray(profile?.certificates)
     ? profile.certificates.length
@@ -146,9 +146,9 @@ export default function ExpertProfile() {
   const accountRows = useMemo(() => {
     const rows = [];
     if (areaText) rows.push({ label: "服務範圍", value: areaText });
-    if (profile?.nameEn) rows.push({ label: "英文姓名", value: profile.nameEn });
+    if (profile?.name_en) rows.push({ label: "英文姓名", value: profile.name_en });
     if (profile?.email) rows.push({ label: "電郵", value: profile.email });
-    const dob = formatBirthDate(profile?.dateBirth);
+    const dob = formatBirthDate(profile?.date_birth);
     if (dob) rows.push({ label: "出生日期", value: dob });
     rows.push({
       label: "香港身份證",

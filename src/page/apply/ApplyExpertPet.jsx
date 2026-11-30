@@ -26,6 +26,10 @@ import {
 
 const boardingPickupOptions = ["可以提供", "唔提供"];
 
+const PET_PROFILE_PHOTO_INPUT_ID = "apply-pet-profile-photo";
+const PET_BOARDING_LICENSE_INPUT_ID = "apply-pet-boarding-license";
+const PET_PROJECT_PHOTOS_INPUT_ID = "apply-pet-project-photos";
+
 const PET_FORM = {
   serviceId: 2,
   buildCatalog: petApplyCatalogFromSkills,
@@ -55,8 +59,6 @@ export default function ApplyExpertPet() {
     submitting,
     submit,
   } = useApplyForm(PET_FORM);
-  const profilePhotoInputRef = useRef(null);
-  const boardingLicenseInputRef = useRef(null);
   const dobFieldRef = useRef(null);
 
   if (pageLoading) {
@@ -106,6 +108,8 @@ export default function ApplyExpertPet() {
     boardingLicenseNo,
     boardingLicenseExpiry,
     certificates,
+    projectPhotos,
+    personalIntro,
     agree,
     error,
     dobError,
@@ -151,6 +155,32 @@ export default function ApplyExpertPet() {
       return { ...prev, certificates: prev.certificates.filter((item) => item.id !== id) };
     });
   }
+  function addProjectPhotos(fileList) {
+    const files = Array.from(fileList);
+    if (files.length === 0) return;
+    setForm((prev) => {
+      const room = 20 - prev.projectPhotos.length;
+      if (room <= 0) return prev;
+      const nextPhotos = [...prev.projectPhotos];
+      let nextId = prev.nextProjectPhotoId;
+      for (const file of files.slice(0, room)) {
+        nextPhotos.push({
+          id: nextId,
+          preview: URL.createObjectURL(file),
+          photoFile: file,
+        });
+        nextId += 1;
+      }
+      return { ...prev, projectPhotos: nextPhotos, nextProjectPhotoId: nextId };
+    });
+  }
+  function removeProjectPhoto(id) {
+    setForm((prev) => {
+      const photo = prev.projectPhotos.find((item) => item.id === id);
+      if (photo?.preview) URL.revokeObjectURL(photo.preview);
+      return { ...prev, projectPhotos: prev.projectPhotos.filter((item) => item.id !== id) };
+    });
+  }
 
   return (
     <div className="bg-[#f9fafc] pb-10">
@@ -164,6 +194,17 @@ export default function ApplyExpertPet() {
       >
         <h2 className="text-[20px] leading-7 font-bold text-[#4d5257]">填寫基本資料</h2>
         <div className="relative mx-auto mt-5 size-24">
+          <input
+            id={PET_PROFILE_PHOTO_INPUT_ID}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) setPreview("profilePreview", file);
+              event.target.value = "";
+            }}
+          />
           {profilePreview ? (
             <PhotoBrowseImage
               src={profilePreview}
@@ -171,37 +212,24 @@ export default function ApplyExpertPet() {
               imgClassName="block size-full rounded-full object-cover object-center"
             />
           ) : (
-            <button
-              type="button"
-              className="flex size-24 items-center justify-center overflow-hidden rounded-full border border-[#c6ccd2] bg-white p-1"
+            <label
+              htmlFor={PET_PROFILE_PHOTO_INPUT_ID}
+              className="flex size-24 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[#c6ccd2] bg-white p-1"
               aria-label="上載個人相片"
-              onClick={() => profilePhotoInputRef.current?.click()}
             >
               <span className="flex size-full items-center justify-center rounded-full bg-[#eef0f3]">
                 <ApplyGlyph src="/icons/form-person.svg" className="size-12" />
               </span>
-            </button>
+            </label>
           )}
-          <button
-            type="button"
+          <label
+            htmlFor={PET_PROFILE_PHOTO_INPUT_ID}
             aria-label="上載個人相片"
-            onClick={() => profilePhotoInputRef.current?.click()}
-            className="absolute right-0 bottom-0 flex size-[30px] items-center justify-center rounded-full border-2 border-white bg-[#0091b2]"
+            className="absolute right-0 bottom-0 flex size-[30px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0091b2]"
           >
             <ApplyGlyph src="/icons/camera_white.svg" />
-          </button>
+          </label>
         </div>
-        <input
-          ref={profilePhotoInputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) setPreview("profilePreview", file);
-            event.target.value = "";
-          }}
-        />
 
         <div className="mt-5 space-y-5">
           <label className="block">
@@ -417,12 +445,12 @@ export default function ApplyExpertPet() {
                       hint="上傳牌照相片"
                       className="h-full w-full gap-1.5"
                       iconSrc={APPLY_LICENSE_UPLOAD_ICON}
-                      onClick={() => boardingLicenseInputRef.current?.click()}
+                      htmlFor={PET_BOARDING_LICENSE_INPUT_ID}
                     />
                   )}
                 </div>
                 <input
-                  ref={boardingLicenseInputRef}
+                  id={PET_BOARDING_LICENSE_INPUT_ID}
                   type="file"
                   accept="image/*"
                   className="hidden"
@@ -440,7 +468,7 @@ export default function ApplyExpertPet() {
                     <input
                       className="h-10 w-full rounded-lg border border-[#c6ccd2] bg-white px-3 text-[14px] leading-5 font-normal outline-none placeholder:text-placeholder focus-visible:border-brand"
                       value={boardingLicenseNo}
-                      placeholder="例：AB-1234"
+                      placeholder="例: AB-1234"
                       onChange={(event) => patchForm({ boardingLicenseNo: event.target.value })}
                     />
                   </label>
@@ -530,6 +558,77 @@ export default function ApplyExpertPet() {
 
         <div className="my-8 h-px bg-[#c6ccd2]" />
 
+        <section className="text-muted">
+          <h2 className="text-[20px] leading-7 font-bold text-foreground">
+            過往服務相片 <span className="text-[14px] leading-5 font-normal">(可後補)</span>
+          </h2>
+          <p className="mt-2 text-[13px] leading-5">
+            建議上傳服務過程或完成後相片，客人揀專家時會見到
+          </p>
+          <div className="mt-4 grid grid-cols-3 gap-2.5">
+            {projectPhotos.map((photo, photoIndex) => (
+              <div key={photo.id} className="relative aspect-square w-full overflow-hidden rounded-lg bg-[#eef0f3]">
+                <PhotoBrowseImage
+                  sources={projectPhotos.map((item) => item.preview)}
+                  index={photoIndex}
+                  className="block h-full w-full"
+                  imgClassName="h-full w-full object-cover"
+                />
+                <button
+                  type="button"
+                  aria-label="移除相片"
+                  onClick={() => removeProjectPhoto(photo.id)}
+                  className="absolute top-1.5 right-1.5 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                >
+                  <img src={iconSrc["close"]} alt="" aria-hidden className="inline-block size-4 object-contain" />
+                </button>
+              </div>
+            ))}
+            {projectPhotos.length < 20 ? (
+              <ApplyUploadPlaceholder
+                hint="新增"
+                className="aspect-square w-full gap-1.5"
+                ariaLabel="新增服務相片"
+                htmlFor={PET_PROJECT_PHOTOS_INPUT_ID}
+              />
+            ) : null}
+          </div>
+          <input
+            id={PET_PROJECT_PHOTOS_INPUT_ID}
+            type="file"
+            accept="image/*"
+            multiple
+            className="hidden"
+            onChange={(event) => {
+              if (event.target.files) addProjectPhotos(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          <p className="mt-2 text-right text-[12px] leading-[18px]">
+            {projectPhotos.length} / 20
+          </p>
+        </section>
+
+        <div className="my-8 h-px bg-[#c6ccd2]" />
+
+        <section>
+          <h2 className="text-[20px] leading-7 font-bold">個人簡介</h2>
+          <p className="mt-2 text-[13px] leading-5 text-muted">簡介你的寵物服務經驗、專長同風格</p>
+          <textarea
+            value={personalIntro}
+            onChange={(event) => patchForm({ personalIntro: event.target.value })}
+            placeholder="例：8 年寵物美容經驗，擅長細狗同貓咪美容…"
+            rows={5}
+            maxLength={500}
+            className="mt-4 w-full resize-y rounded-lg border border-[#c6ccd2] bg-white px-3 py-2.5 text-[14px] leading-5 text-foreground outline-none placeholder:text-placeholder"
+          />
+          <p className="mt-1.5 text-right text-[12px] leading-[18px] text-muted">
+            {String(personalIntro ?? "").length} / 500
+          </p>
+        </section>
+
+        <div className="my-8 h-px bg-[#c6ccd2]" />
+
         <div className="flex flex-wrap items-center gap-x-1 text-[14px] leading-5">
           <button
             type="button"
@@ -552,7 +651,7 @@ export default function ApplyExpertPet() {
         ) : null}
         <button
           type="submit"
-          disabled={submitting}
+          disabled={ submitting}
           className="mt-4 flex h-12 w-full items-center justify-center rounded-lg bg-[#0091b2] text-[16px] font-bold text-white disabled:opacity-60"
         >
           {submitting ? "提交中…" : "提交申請"}
@@ -569,7 +668,7 @@ function formatToday() {
 }
 
 function CertPhoto({ cert, onFile, onRemovePhoto }) {
-  const inputRef = useRef(null);
+  const inputId = `apply-pet-cert-photo-${cert.id}`;
   const uploaded = Boolean(cert.uploadedAt);
   return (
     <div className="relative h-[70px] w-[92px] shrink-0">
@@ -599,12 +698,12 @@ function CertPhoto({ cert, onFile, onRemovePhoto }) {
           className="h-full w-full"
           iconClassName="size-[27px]"
           ariaLabel="上載證書相片"
-          onClick={() => inputRef.current?.click()}
+          htmlFor={inputId}
         />
       )}
       {uploaded ? null : (
         <input
-          ref={inputRef}
+          id={inputId}
           type="file"
           accept="image/*"
           className="hidden"

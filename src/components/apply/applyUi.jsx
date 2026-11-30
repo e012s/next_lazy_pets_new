@@ -134,20 +134,30 @@ export function ApplyUploadPlaceholder({
   hint,
   className,
   onClick,
+  htmlFor,
   ariaLabel,
   iconClassName = "size-[27px]",
   iconSrc: uploadIconSrc = APPLY_HK_ID_UPLOAD_ICON,
   square = true,
 }) {
-  return (
-    <button
-      type="button"
-      aria-label={ariaLabel ?? hint ?? "上傳相片"}
-      onClick={onClick}
-      className={`flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#b9b9b9] bg-white text-muted${square ? " aspect-square" : ""} ${className}`}
-    >
+  const shellClass = `flex flex-col items-center justify-center gap-1 rounded-lg border border-dashed border-[#b9b9b9] bg-white text-muted${square ? " aspect-square" : ""}${className ? ` ${className}` : ""}`;
+  const label = ariaLabel ?? hint ?? "上傳相片";
+  const content = (
+    <>
       <img src={uploadIconSrc} alt="" aria-hidden className={`object-contain ${iconClassName}`} />
       {hint ? <span className="text-[12px] leading-[17px]">{hint}</span> : null}
+    </>
+  );
+  if (htmlFor) {
+    return (
+      <label htmlFor={htmlFor} aria-label={label} className={`cursor-pointer ${shellClass}`}>
+        {content}
+      </label>
+    );
+  }
+  return (
+    <button type="button" aria-label={label} onClick={onClick} className={shellClass}>
+      {content}
     </button>
   );
 }

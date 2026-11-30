@@ -82,13 +82,6 @@ function KindIcon({ kind }) {
   );
 }
 
-const badgeClass = {
-  progress: "bg-[#e7f7fb] text-[#0091b2]",
-  muted: "bg-[#eef0f2] text-[#797979]",
-  alert: "bg-[#fdecee] text-[#d95959]",
-  ok: "bg-[#e7f6ee] text-[#1f8a4d]",
-};
-
 function money(n) {
   return `$${Number(n).toLocaleString("en-US")}`;
 }
@@ -146,7 +139,7 @@ function EmptyUpcoming({ nearbyCount, onFindTasks }) {
 
   return (
     <section>
-      <h3 className="mb-2 text-[15px] font-medium text-[#4d5257]">即將服務</h3>
+      <h3 className="mb-2 text-[15px] font-medium">即將服務</h3>
       <div className="rounded-xl border border-[#e8ecef] bg-white px-5 py-8 text-center shadow-[0_8px_24px_rgba(77,82,87,0.04)]">
         <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-[#e7f7fb]">
           <img
@@ -156,8 +149,8 @@ function EmptyUpcoming({ nearbyCount, onFindTasks }) {
             className="inline-block size-7 object-contain"
           />
         </div>
-        <p className="mt-4 text-[15px] font-medium text-[#4d5257]">暫時未有即將嘅服務</p>
-        <p className="mt-1 text-[13px] text-[#797979]">
+        <p className="mt-4 text-[15px] font-medium">暫時未有即將嘅服務</p>
+        <p className="mt-1 text-[13px] text-muted">
           附近有 {nearbyCount} 個新任務等緊你接
         </p>
         <button
@@ -183,11 +176,11 @@ function RegisterPromptSheet({ open, onRegister, onLogout }) {
         aria-labelledby="home-register-title"
         className="relative z-10 w-full max-w-[22rem] rounded-2xl bg-white p-5 shadow-xl"
       >
-        <p className="text-xs text-[#797979]">專家註冊</p>
-        <h2 id="home-register-title" className="mt-1 text-lg font-medium text-[#4d5257]">
+        <p className="text-xs text-muted">專家註冊</p>
+        <h2 id="home-register-title" className="mt-1 text-lg font-medium">
           完成註冊後即可接單
         </h2>
-        <p className="mt-2 text-sm leading-5 text-[#797979]">
+        <p className="mt-2 text-sm leading-5 text-muted">
           你已登入，但尚未完成專家註冊。完成後就可以查看訂單、接新任務同收取收入。
         </p>
         <button
@@ -199,7 +192,7 @@ function RegisterPromptSheet({ open, onRegister, onLogout }) {
         </button>
         <button
           type="button"
-          className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-[#dfe3e6] bg-white px-4 text-title font-medium text-[#4d5257] transition active:bg-[#f3f5f7]"
+          className="mt-3 inline-flex h-11 w-full items-center justify-center rounded-xl border border-[#dfe3e6] bg-white px-4 text-title font-medium transition active:bg-[#f3f5f7]"
           onClick={onLogout}
         >
           登出
@@ -267,7 +260,7 @@ export default function HomeScreen() {
 
             <section>
               <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h3 className="text-[16px] font-bold text-[#4d5257]">
+                <h3 className="text-[16px] font-bold">
                   待處理 · {homePending.length}
                 </h3>
                 <button
@@ -293,10 +286,10 @@ export default function HomeScreen() {
                       <PendingIcon kind={item.icon} />
                     </span>
                     <span className="min-w-0 flex-1 py-0.5">
-                      <span className="block truncate text-[15px] font-bold leading-5 text-[#4d5257]">
+                      <span className="block truncate text-[15px] font-bold leading-5">
                         {item.title}
                       </span>
-                      <span className="mt-0.5 block truncate text-[12px] leading-4 text-[#797979]">
+                      <span className="mt-0.5 block truncate text-[12px] leading-4 text-muted">
                         {item.detail}
                       </span>
                     </span>
@@ -320,7 +313,7 @@ export default function HomeScreen() {
 
             <section>
               <div className="mb-2.5 flex items-center justify-between gap-2">
-                <h3 className="text-[16px] font-bold text-[#4d5257]">即將服務</h3>
+                <h3 className="text-[16px] font-bold">即將服務</h3>
                 <button
                   type="button"
                   onClick={() => navigate("/orders")}
@@ -348,7 +341,7 @@ export default function HomeScreen() {
                         <span
                           className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-medium${live
                             ? " bg-[#dff3f8] text-brand"
-                            : " border border-[#C6CCD2] bg-white text-[#4d5257]"}`}
+                            : " border border-[#C6CCD2] bg-white"}`}
                         >
                           {order.badge}
                         </span>
@@ -356,13 +349,13 @@ export default function HomeScreen() {
                       <div className="mt-3 flex items-center gap-3">
                         <KindIcon kind={order.kind} />
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-[17px] font-bold leading-6 text-[#4d5257]">
+                          <h4 className="text-[17px] font-bold leading-6">
                             {order.title}
                           </h4>
-                          <p className="text-[12px] text-[#797979]">{order.subtitle}</p>
+                          <p className="text-[12px] text-muted">{order.subtitle}</p>
                         </div>
                       </div>
-                      <p className="mt-3 flex items-center gap-1.5 border-t border-[#eef1f4] pt-3 text-[13px] text-[#4d5257]">
+                      <p className="mt-3 flex items-center gap-1.5 border-t border-[#eef1f4] pt-3 text-[13px]">
                         <img src={iconSrc["order-location"]} alt="" aria-hidden className="inline-block size-4 object-contain" />
                         <span className="truncate">{order.place}</span>
                       </p>

@@ -31,6 +31,9 @@ function serviceContent(item) {
 
 const NO_SERVICE_GROUPS = [];
 
+const REPAIR_PROFILE_PHOTO_INPUT_ID = "apply-repair-profile-photo";
+const REPAIR_PROJECT_PHOTOS_INPUT_ID = "apply-repair-project-photos";
+
 const REPAIR_FORM = {
   serviceId: 1,
   buildCatalog: repairServiceGroupsFromSkills,
@@ -61,9 +64,6 @@ export default function ApplyExpertRepair() {
     submitting,
     submit,
   } = useApplyForm(REPAIR_FORM);
-  const nextProjectPhotoIdRef = useRef(1);
-  const projectPhotoInputRef = useRef(null);
-  const profilePhotoInputRef = useRef(null);
   const dobFieldRef = useRef(null);
 
   if (pageLoading) {
@@ -155,14 +155,16 @@ export default function ApplyExpertRepair() {
       const room = 20 - prev.projectPhotos.length;
       if (room <= 0) return prev;
       const nextPhotos = [...prev.projectPhotos];
+      let nextId = prev.nextProjectPhotoId;
       for (const file of files.slice(0, room)) {
         nextPhotos.push({
-          id: nextProjectPhotoIdRef.current,
+          id: nextId,
           preview: URL.createObjectURL(file),
+          photoFile: file,
         });
-        nextProjectPhotoIdRef.current += 1;
+        nextId += 1;
       }
-      return { ...prev, projectPhotos: nextPhotos };
+      return { ...prev, projectPhotos: nextPhotos, nextProjectPhotoId: nextId };
     });
   }
   function removeProjectPhoto(id) {
@@ -180,6 +182,17 @@ export default function ApplyExpertRepair() {
     }}>
       <h2 className="text-[20px] leading-7 font-bold">填寫基本資料</h2>
       <div className="relative mx-auto mt-5 size-24">
+        <input
+          id={REPAIR_PROFILE_PHOTO_INPUT_ID}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) setPreview("profilePreview", file);
+            event.target.value = "";
+          }}
+        />
         {profilePreview ? (
           <PhotoBrowseImage
             src={profilePreview}
@@ -187,37 +200,24 @@ export default function ApplyExpertRepair() {
             imgClassName="block size-full rounded-full object-cover object-center"
           />
         ) : (
-          <button
-            type="button"
-            className="flex size-24 items-center justify-center overflow-hidden rounded-full border border-[#c6ccd2] bg-white p-1"
+          <label
+            htmlFor={REPAIR_PROFILE_PHOTO_INPUT_ID}
+            className="flex size-24 cursor-pointer items-center justify-center overflow-hidden rounded-full border border-[#c6ccd2] bg-white p-1"
             aria-label="上載個人相片"
-            onClick={() => profilePhotoInputRef.current?.click()}
           >
             <span className="flex size-full items-center justify-center rounded-full bg-[#eef0f3]">
               <ApplyGlyph src="/icons/form-person.svg" className="size-12" />
             </span>
-          </button>
+          </label>
         )}
-        <button
-          type="button"
+        <label
+          htmlFor={REPAIR_PROFILE_PHOTO_INPUT_ID}
           aria-label="上載個人相片"
-          onClick={() => profilePhotoInputRef.current?.click()}
-          className="absolute right-0 bottom-0 flex size-[30px] items-center justify-center rounded-full border-2 border-white bg-[#0091b2]"
+          className="absolute right-0 bottom-0 flex size-[30px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0091b2]"
         >
           <ApplyGlyph src="/icons/camera_white.svg" />
-        </button>
+        </label>
       </div>
-      <input
-        ref={profilePhotoInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0];
-          if (file) setPreview("profilePreview", file);
-          event.target.value = "";
-        }}
-      />
 
       <div className="mt-5 space-y-5">
         <label className="block">
@@ -351,6 +351,7 @@ export default function ApplyExpertRepair() {
           {licenses.map((license, index) => (<article key={license.id} className="rounded-lg border border-[#c6ccd2] bg-white p-3.5">
             <div className="flex gap-3.5">
               <LicensePhoto
+                licenseId={license.id}
                 previewUrl={license.photoPreview}
                 onFile={(file) => setLicensePhoto(license.id, file)}
                 onRemove={() => clearLicensePhoto(license.id)}
@@ -421,12 +422,12 @@ export default function ApplyExpertRepair() {
               hint="新增"
               className="aspect-square w-full gap-1.5"
               ariaLabel="新增工程相片"
-              onClick={() => projectPhotoInputRef.current?.click()}
+              htmlFor={REPAIR_PROJECT_PHOTOS_INPUT_ID}
             />
           ) : null}
         </div>
         <input
-          ref={projectPhotoInputRef}
+          id={REPAIR_PROJECT_PHOTOS_INPUT_ID}
           type="file"
           accept="image/*"
           multiple
@@ -466,8 +467,8 @@ export default function ApplyExpertRepair() {
     </form>
   </div>);
 }
-function LicensePhoto({ previewUrl, onFile, onRemove }) {
-  const inputRef = useRef(null);
+function LicensePhoto({ licenseId, previewUrl, onFile, onRemove }) {
+  const inputId = `apply-repair-license-photo-${licenseId}`;
   return (
     <div className="relative h-[70px] w-[92px] shrink-0">
       {previewUrl ? (
@@ -493,11 +494,11 @@ function LicensePhoto({ previewUrl, onFile, onRemove }) {
           iconClassName="size-[27px]"
           iconSrc={APPLY_LICENSE_UPLOAD_ICON}
           ariaLabel="上載牌照相片"
-          onClick={() => inputRef.current?.click()}
+          htmlFor={inputId}
         />
       )}
       <input
-        ref={inputRef}
+        id={inputId}
         type="file"
         accept="image/*"
         className="hidden"

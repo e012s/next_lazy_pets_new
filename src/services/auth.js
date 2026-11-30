@@ -209,88 +209,50 @@ function registeredFromProfileData(data) {
   return user?.need_basic_info === false;
 }
 
-function simplifyProfileUser(user) {
-  if (!user || typeof user !== "object") return null;
-  const phone = String(user.phone ?? "").replace(/\D/g, "");
-  const localPhone = phone.length > 8 ? phone.slice(-8) : phone;
-  return {
-    name: String(user.name ?? "").trim(),
-    nameEn: String(user.name_en ?? "").trim(),
-    phone: localPhone,
-    email: String(user.email ?? "").trim(),
-    profileImage: String(user.profile_image ?? "").trim(),
-    gender: user.gender != null ? Number(user.gender) : null,
-    accountStatus: user.status != null ? Number(user.status) : null,
-    skills: Array.isArray(user.skill) ? user.skill.map((id) => Number(id)) : [],
-    needBasicInfo: user.need_basic_info === true,
-    dateBirth: user.date_birth != null ? String(user.date_birth).trim() : "",
-    companyName:
-      user.company_name != null ? String(user.company_name).trim() : "",
-    identityCardFront: String(user.identity_card?.front ?? "").trim(),
-    identityCardBack: String(user.identity_card?.back ?? "").trim(),
-    serviceAreas: Array.isArray(user.service_area) ? user.service_area : [],
-    services: Array.isArray(user.services)
-      ? user.services.map((row) => ({
-          service: row?.service,
-          serviceName: row?.service_name ?? "",
-          status: row?.status != null ? Number(row.status) : null,
-          statusName: row?.status_name ?? "",
-          skills: Array.isArray(row?.skills)
-            ? row.skills.map((skill) => ({
-                title: String(skill?.title ?? "").trim(),
-                content: String(skill?.content ?? "").trim(),
-              }))
-            : [],
-        }))
-      : [],
-    certificates: Array.isArray(user.certificates) ? user.certificates : [],
-    extraInfo: Array.isArray(user.extra_info) ? user.extra_info : [],
-  };
-}
-
 function parseProfileResponse(res) {
   if (!res?.status || !res.data || typeof res.data !== "object") {
     return { ok: false, message: res?.message };
   }
   const data = res.data;
   const user = pickUser(data);
-  const simplified = simplifyProfileUser(user);
-  if (!simplified?.phone) {
+  if (!user || typeof user !== "object") {
     return { ok: false, message: res?.message ?? "未登入" };
   }
-  return { ok: true, data, user, simplified, message: res.message };
+  const phone = localPhoneFromApi(user.phone);
+  if (!phone) {
+    return { ok: false, message: res?.message ?? "未登入" };
+  }
+  return { ok: true, data, user, message: res.message };
 }
 
 export function sessionFromProfileResponse(res) {
   const parsed = parseProfileResponse(res);
   if (!parsed.ok) return { authenticated: false };
 
-  const { data, simplified } = parsed;
-  const user = data.user && typeof data.user === "object" ? data.user : data;
+  const { data, user } = parsed;
+  const skillIds = Array.isArray(user.skill) ? user.skill.map((id) => Number(id)) : [];
   const role =
     (typeof data.role === "string" && data.role) ||
     (typeof user.role === "string" && user.role) ||
-    roleFromSkillIds(simplified.skills) ||
+    roleFromSkillIds(skillIds) ||
     "pet";
 
+  const accountStatus = user.status != null ? Number(user.status) : null;
   const active =
-    simplified.accountStatus == null ||
-    simplified.accountStatus === ACCOUNT_STATUS.ACTIVE;
+    accountStatus == null || accountStatus === ACCOUNT_STATUS.ACTIVE;
   if (!active) return { authenticated: false };
 
   return {
     authenticated: true,
-    phone: simplified.phone,
+    phone: localPhoneFromApi(user.phone),
     role,
     registered: registeredFromProfileData(data),
     next: HOME,
-    needBasicInfo: simplified.needBasicInfo,
-    profile: simplified,
+    profile: user,
   };
 }
 
 export async function readClientSession() {
-  /* Dynamic import: this file is also loaded by proxy.js / server routes. */
   const { getProfile } = await import("@/actions/Authenticate");
   const res = await getProfile();
   const session = sessionFromProfileResponse(res);

@@ -229,28 +229,8 @@ function buildSubmittedSummaryFromUser(user, serviceId) {
     certificateCount: Array.isArray(user?.certificates)
       ? user.certificates.length
       : 0,
-  };
-}
-
-function userShapeFromSession(session) {
-  const profile = session?.profile;
-  if (!profile) return null;
-  return {
-    name: profile.name,
-    identity_card: {
-      front: profile.identityCardFront,
-      back: profile.identityCardBack,
-    },
-    service_area: profile.serviceAreas,
-    services: (profile.services ?? []).map((row) => ({
-      service: row.service,
-      status: row.status,
-      service_name: row.serviceName,
-      status_name: row.statusName,
-      skills: row.skills ?? [],
-    })),
-    certificates: profile.certificates ?? [],
-    extra_info: profile.extraInfo ?? [],
+    photoCount: Array.isArray(user?.extra_info) ? user.extra_info.length : 0,
+    personalIntro: String(user?.introduction ?? user?.remark ?? "").trim(),
   };
 }
 
@@ -291,7 +271,7 @@ export function buildApplySubmittedStepperSteps(session, serviceId, summary) {
   }
 
   const row =
-    serviceRowForApply(userShapeFromSession(session), serviceId) ??
+    serviceRowForApply(session?.profile, serviceId) ??
     serviceRowFromList(session?.profile?.services, serviceId);
   if (!row) {
     return session?.applySubmitMessage ? STEP_IN_REVIEW : STEP_PENDING;
@@ -319,7 +299,7 @@ export function buildApplyFormStepperSteps(session, serviceId) {
 }
 
 export function buildSubmittedSummaryFromSession(session, serviceId) {
-  const user = userShapeFromSession(session);
+  const user = session?.profile;
   if (!user) return null;
   const summary = buildSubmittedSummaryFromUser(user, serviceId);
   if (session?.applySubmitMessage) {
@@ -500,7 +480,7 @@ function globalRegionRows(global) {
 
 /** Profile `service_area` → region codes for apply form (`HK`, `KLN`, …). */
 function regionsFromProfile(profile, global) {
-  const areas = profile?.serviceAreas;
+  const areas = profile?.service_area;
   if (!Array.isArray(areas) || areas.length === 0) return [];
 
   const rows = globalRegionRows(global);
@@ -540,14 +520,14 @@ export function applyBasicFieldsFromSession(session, global) {
   return {
     name: profile?.name ?? "",
     phone: localPhone.length === 8 ? formatPhoneDisplay(localPhone) : "",
-    dob: formatDateBirthForForm(profile?.dateBirth ?? ""),
-    company: profile?.companyName ?? "",
+    dob: formatDateBirthForForm(profile?.date_birth ?? ""),
+    company: profile?.company_name != null ? String(profile.company_name).trim() : "",
     region: regionsFromProfile(profile, global),
-    profilePreview: profile?.profileImage ?? "",
+    profilePreview: String(profile?.profile_image ?? "").trim(),
     profileFile: null,
-    idFrontPreview: profile?.identityCardFront ?? "",
+    idFrontPreview: String(profile?.identity_card?.front ?? "").trim(),
     idFrontFile: null,
-    idBackPreview: profile?.identityCardBack ?? "",
+    idBackPreview: String(profile?.identity_card?.back ?? "").trim(),
     idBackFile: null,
   };
 }
@@ -607,11 +587,16 @@ export function petFormFromSession(session, catalog, global) {
     boardingLicenseNo: "",
     boardingLicenseExpiry: "",
     certificates: [],
+    projectPhotos: [],
+    personalIntro: String(
+      session?.profile?.introduction ?? session?.profile?.remark ?? "",
+    ).trim(),
     agree: false,
     error: "",
     dobError: "",
     dobCalendarOpen: false,
     nextCertId: 1,
+    nextProjectPhotoId: 1,
   };
 }
 
@@ -641,6 +626,7 @@ export function repairFormFromSession(session, serviceGroups, global) {
     error: "",
     dobError: "",
     nextLicenseId: 3,
+    nextProjectPhotoId: 1,
     dobCalendarOpen: false,
   };
 }
@@ -801,14 +787,14 @@ export const APPLY_REQUIRED = {
 
 // ─── Session / 上傳輔助 ───────────────────────────────────────
 export function shouldSendApplyBasicFields(session) {
-  if (session?.needBasicInfo === true) return true;
+  if (session?.profile?.need_basic_info === true) return true;
   const services = session?.profile?.services;
   return !Array.isArray(services) || services.length === 0;
 }
 
 function isProfileImageRequired(session) {
   if (shouldSendApplyBasicFields(session)) return true;
-  const url = String(session?.profile?.profileImage ?? "").trim();
+  const url = String(session?.profile?.profile_image ?? "").trim();
   return !url;
 }
 
@@ -827,6 +813,21 @@ export async function fileFromPreview(preview, filename, storedFile) {
     return new File([blob], filename, { type });
   } catch {
     return null;
+  }
+}
+
+async function appendProjectPhotosToFormData(formData, projectPhotos) {
+  const rows = Array.isArray(projectPhotos) ? projectPhotos : [];
+  let index = 0;
+  for (const row of rows) {
+    const file = await fileFromPreview(
+      row?.preview,
+      `extra_info_${index + 1}.jpg`,
+      row?.photoFile,
+    );
+    if (!file) continue;
+    formData.append("extra_info[]", file);
+    index += 1;
   }
 }
 
@@ -1057,6 +1058,8 @@ export async function submitRepairApplication({
         }
       }
     }
+
+    await appendProjectPhotosToFormData(formData, form.projectPhotos);
   });
 }
 
@@ -1136,6 +1139,13 @@ export async function submitPetApplication({ session, form, catalog }) {
         }
       }
     }
+
+    const intro = String(form.personalIntro ?? "").trim();
+    if (intro) {
+      formData.append("introduction", intro);
+    }
+
+    await appendProjectPhotosToFormData(formData, form.projectPhotos);
   });
 }
 
