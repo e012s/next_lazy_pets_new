@@ -1,17 +1,46 @@
 "use client";
 
-import { FreeMode } from "swiper/modules";
+import { useMemo } from "react";
+import { FreeMode, Pagination } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
+import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
 
 import "swiper/css";
 
-const items = [
-  { id: "all", label: "全部服務" },
-  { id: "repair", label: "維修" },
-  { id: "pet", label: "寵物" },
+const ALL_CHIP = { id: "all", label: "全部服務" };
+
+const FALLBACK_ITEMS = [
+  ALL_CHIP,
+  { id: "repair", label: "維修安裝服務" },
+  { id: "pet", label: "寵物服務" },
 ];
 
+function skillTabId(skillId) {
+  const n = Number(skillId);
+  if (n === 1) return "repair";
+  if (n === 2) return "pet";
+  return String(skillId);
+}
+
+function chipsFromGlobal(global) {
+  const skills = Array.isArray(global?.skills) ? global.skills : [];
+  if (!skills.length) return FALLBACK_ITEMS;
+  return [
+    ALL_CHIP,
+    ...skills.map((skill) => ({
+      id: skillTabId(skill.id),
+      label: String(skill.name ?? "").trim() || `服務 ${skill.id}`,
+    })),
+  ];
+}
+
 export function ServiceChips({ current, onSelect }) {
+  const { global, ready } = useThirdPartyGlobal();
+  const items = useMemo(
+    () => (ready && global ? chipsFromGlobal(global) : FALLBACK_ITEMS),
+    [global, ready],
+  );
+
   return (
     <div className="mt-4" role="tablist" aria-label="服務類型">
       <Swiper

@@ -166,9 +166,9 @@ function staticIdPath(pathname, orderId, extra) {
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
-/** Unified order detail URL (`/order-details/_/?id=`). */
+/** Unified order detail URL (`/order-details/?id=`). */
 export function orderDetailPath(orderId, { back } = {}) {
-  return staticIdPath(`/order-details/${STATIC_ROUTE_ID}`, orderId, back ? { back } : undefined);
+  return staticIdPath("/order-details", orderId, back ? { back } : undefined);
 }
 
 export function orderMapPath(orderId) {

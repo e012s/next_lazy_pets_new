@@ -81,7 +81,6 @@ function useBusy() {
 
 /* ---------- Pieces (Supplier/Auth components) ---------- */
 
-/** f7-icons (Framework7 Icons font). `box` keeps the Figma glyph width so text does not move. */
 const ICONS = {
   phone: ["device_phone_portrait", 16, 14],
   email: ["envelope_fill", 15, 14],

@@ -26,11 +26,6 @@ import {
 import { BoardingNoticeSheet } from "@/components/orders/BoardingNoticeSheet";
 import { useMyQuote, useOrderReports, useOrderServiceLive } from "@/hooks/useOrders";
 
-const detailEase = "duration-500 ease-[cubic-bezier(0.33,1,0.68,1)]";
-const detailGridMotion = `grid transition-[grid-template-rows] ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
-const detailFadeMotion = `transition-opacity ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
-const chevronMotion = `transition-transform ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
-
 function HeaderIcon({ kind }) {
   if (kind === "repair") {
     return (
@@ -419,7 +414,7 @@ function RepairDetail({ assignment }) {
               className="shrink-0 text-chevron"
             >
               <i
-                className={`f7-icons size-5 ${chevronMotion} ${detailsOpen ? "" : " -rotate-180"}`}
+                className={`f7-icons size-5 transition-transform duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0${detailsOpen ? "" : " -rotate-180"}`}
                 aria-hidden
               >
                 chevron_down
@@ -436,10 +431,10 @@ function RepairDetail({ assignment }) {
 
       <section className={orderDetailCardClass}>
         <div
-          className={`${detailGridMotion} ${detailsOpen ? " grid-rows-[0fr]" : " grid-rows-[1fr]"}`}
+          className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0${detailsOpen ? " grid-rows-[0fr]" : " grid-rows-[1fr]"}`}
         >
           <div
-            className={`min-h-0 overflow-hidden ${detailFadeMotion} ${detailsOpen ? " opacity-0" : " opacity-100"}`}
+            className={`min-h-0 overflow-hidden transition-opacity duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0${detailsOpen ? " opacity-0" : " opacity-100"}`}
           >
             <button
               type="button"
@@ -452,7 +447,7 @@ function RepairDetail({ assignment }) {
                 訂單詳情
               </span>
               <i
-                className={`f7-icons size-5 shrink-0 -rotate-180 text-chevron ${chevronMotion}`}
+                className="f7-icons size-5 shrink-0 -rotate-180 text-chevron transition-transform duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0"
                 aria-hidden
               >
                 chevron_down
@@ -462,10 +457,10 @@ function RepairDetail({ assignment }) {
         </div>
 
         <div
-          className={`${detailGridMotion} ${detailsOpen ? " grid-rows-[1fr]" : " grid-rows-[0fr]"}`}
+          className={`grid transition-[grid-template-rows] duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0${detailsOpen ? " grid-rows-[1fr]" : " grid-rows-[0fr]"}`}
         >
           <div
-            className={`min-h-0 overflow-hidden ${detailFadeMotion} ${detailsOpen ? " opacity-100 delay-75" : " opacity-0"}`}
+            className={`min-h-0 overflow-hidden transition-opacity duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0${detailsOpen ? " opacity-100 delay-75" : " opacity-0"}`}
           >
             <div className="divide-y divide-[#eef0f3]">
               <div className="py-3 first:pt-0">

@@ -5,5 +5,6 @@
   "cookieSecure": false,
   "loginUseWorkspaceApi": true,
   "loadingMinMs": 800,
-  "useNewLogin": false
+  "useNewLogin": false,
+  "androidFcmEnabled": false
 }

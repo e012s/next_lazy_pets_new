@@ -8,6 +8,7 @@ import { ThirdPartyGlobalProvider } from "@/context/ThirdPartyGlobalContext";
 import { AppNavigationBridge } from "@/library/navigation";
 import { CapacitorNativeChrome } from "@/components/CapacitorNativeChrome";
 import { PushDeviceBind } from "@/components/PushDeviceBind";
+import { isNativePushEnabled } from "@/library/nativePush";
 
 export function AppProviders({ children }) {
   return (
@@ -15,7 +16,7 @@ export function AppProviders({ children }) {
       <CapacitorNativeChrome />
       <AppNavigationBridge />
       <SessionProvider>
-        <PushDeviceBind />
+        {isNativePushEnabled() ? <PushDeviceBind /> : null}
         <ThirdPartyGlobalProvider>
           <PhotoBrowserProvider>
             <RepairQuoteProvider>{children}</RepairQuoteProvider>

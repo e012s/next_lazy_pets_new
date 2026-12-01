@@ -15,6 +15,7 @@ import {
   device_token,
   USERABLE_TYPE_EXPERT,
 } from "@/actions/Authenticate";
+import { isNativePushEnabled } from "@/library/nativePush";
 
 /** APNs/FCM token from native；登入前先到也會暫存，登入後再 POST。 */
 let pendingNativePushToken = null;
@@ -109,16 +110,27 @@ export function PushDeviceBind() {
     }
 
     async function registerIfAuthed() {
-      if (disposed || !authenticatedRef.current) return;
+      if (disposed || !authenticatedRef.current || !isNativePushEnabled()) {
+        return;
+      }
       await setupListeners();
       const granted = await ensurePushPermission();
       if (!granted || disposed) return;
-      await PushNotifications.register();
+      try {
+        await PushNotifications.register();
+      } catch (err) {
+        if (process.env.NODE_ENV !== "production") {
+          console.warn("[push] register failed", err);
+        }
+        return;
+      }
       await flushPendingTokenIfAuthed(true);
     }
 
-    void setupListeners();
-    void registerIfAuthed();
+    if (isNativePushEnabled()) {
+      void setupListeners();
+      void registerIfAuthed();
+    }
 
     const resumePromise = App.addListener("appStateChange", ({ isActive }) => {
       if (isActive) void registerIfAuthed();
@@ -137,10 +149,18 @@ export function PushDeviceBind() {
     if (!Capacitor.isNativePlatform()) return;
 
     if (session?.authenticated === true) {
+      if (!isNativePushEnabled()) return;
       void (async () => {
         const granted = await ensurePushPermission();
         if (!granted) return;
-        await PushNotifications.register();
+        try {
+          await PushNotifications.register();
+        } catch (err) {
+          if (process.env.NODE_ENV !== "production") {
+            console.warn("[push] register failed", err);
+          }
+          return;
+        }
         await flushPendingTokenIfAuthed(true);
       })();
       return;
