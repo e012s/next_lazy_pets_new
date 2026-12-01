@@ -13,7 +13,7 @@ import { TaskCard } from "@/components/TaskCard";
 import { RegisteredData } from "@/components/RegisteredData";
 import { QUOTE_SUBMITTED_EVENT } from "@/components/repair/RepairQuoteBottomSheet";
 import { rememberPoolGroups } from "@/hooks/useOrders";
-import { retrieveNewOrders } from "@/actions/Authenticate";
+import { retrieve_third_party_new_orders } from "@/actions/Authenticate";
 import {
   mapPetOrderGroupToTask,
   mapRepairOrderGroupToJob,
@@ -85,7 +85,7 @@ export default function FindTasks({ initialTab = "all" }) {
     repairFetchLock.current = true;
     setRepairPool((prev) => ({ ...prev, loading: true, error: append ? prev.error : "" }));
     try {
-      const res = await retrieveNewOrders({ service: 1, page });
+      const res = await retrieve_third_party_new_orders({ service: 1, page });
       if (res?.status === true) rememberPoolGroups(res.data?.order_groups); // 訂單詳情頁用
       setRepairPool((prev) =>
         nextPoolFromResponse(res, mapRepairOrderGroupToJob, append, { ...prev, page }),
@@ -100,7 +100,7 @@ export default function FindTasks({ initialTab = "all" }) {
     petFetchLock.current = true;
     setPetPool((prev) => ({ ...prev, loading: true, error: append ? prev.error : "" }));
     try {
-      const res = await retrieveNewOrders({ service: 2, page });
+      const res = await retrieve_third_party_new_orders({ service: 2, page });
       if (res?.status === true) rememberPoolGroups(res.data?.order_groups); // 訂單詳情頁用
       setPetPool((prev) =>
         nextPoolFromResponse(res, mapPetOrderGroupToTask, append, { ...prev, page }),

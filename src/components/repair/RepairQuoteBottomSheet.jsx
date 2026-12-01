@@ -60,7 +60,7 @@ function quoteBody(orderId, { mode, price, low, high, when, visitDate, visitStar
 
 export function RepairQuoteBottomSheet() {
   const router = useRouter();
-  const { submitQuote } = useAuthenticate();
+  const { third_party_submit_quote } = useAuthenticate();
   const { open, quoteJob, closeQuote, demoLowBalance, setDemoLowBalance } = useRepairQuote();
   const [form, setForm] = useState(initialForm);
   const [sheet, setSheet] = useState(initialSheet);
@@ -134,7 +134,7 @@ export function RepairQuoteBottomSheet() {
     }
     if (quoteJob) {
       patchSheet({ error: "", submitting: true });
-      const res = await submitQuote(quoteBody(quoteJob.firstOrderId, form));
+      const res = await third_party_submit_quote(quoteBody(quoteJob.firstOrderId, form));
       if (res?.status !== true) {
         const message = res?.message || "提交報價失敗";
         patchSheet(

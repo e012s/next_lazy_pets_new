@@ -12,7 +12,7 @@ import {
   saveBoundPushToken,
 } from "@/library/preferences";
 import {
-  sendDeviceToken,
+  device_token,
   USERABLE_TYPE_EXPERT,
 } from "@/actions/Authenticate";
 
@@ -31,7 +31,7 @@ async function bindTokenToServer(tokenValue) {
   if (loadBoundPushToken() === tokenValue) return true;
 
   const info = await Device.getInfo();
-  const res = await sendDeviceToken({
+  const res = await device_token({
     userable_type: USERABLE_TYPE_EXPERT,
     device_token: tokenValue,
     device_type: Capacitor.getPlatform(),

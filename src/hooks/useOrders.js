@@ -2,15 +2,15 @@
 
 import { useState, useSyncExternalStore, useEffect } from "react";
 import {
-  acceptOnlineOrder,
-  completeOnlineOrder,
-  guestWhatsApp,
-  retrieveMyOrders,
-  retrieveNewOrders,
-  retrieveOrderReports,
-  retrieveQuotes,
-  startOnlineOrder,
-  storeOrderReport,
+  third_party_accept_online_order,
+  third_party_complete_online_order,
+  supplier_order_guest_whatsapp,
+  retrieve_third_party_my_orders,
+  retrieve_third_party_new_orders,
+  retrieve_third_party_order_reports,
+  retrieve_third_party_quotes,
+  third_party_start_online_order,
+  third_party_store_order_report,
 } from "@/actions/Authenticate";
 import {
   MY_ORDER_TAB_NO,
@@ -93,7 +93,7 @@ export function loadMyOrders(tab, { more = false } = {}) {
     if (more && cur.page >= cur.lastPage) return;
     const page = more ? cur.page + 1 : 1;
     patchTab(tab, { loading: true, error: "" });
-    const res = await retrieveMyOrders({ tab: MY_ORDER_TAB_NO[tab], page });
+    const res = await retrieve_third_party_my_orders({ tab: MY_ORDER_TAB_NO[tab], page });
     if (res?.status !== true) {
       patchTab(tab, { loading: false, loadedAt: Date.now(), error: res?.message || "載入訂單失敗" });
       return;
@@ -162,7 +162,7 @@ function ensureOrder(id) {
       if (has()) return;
     }
     for (const service of [1, 2]) {
-      const res = await retrieveNewOrders({ service, page: 1 });
+      const res = await retrieve_third_party_new_orders({ service, page: 1 });
       if (res?.status === true) rememberPoolGroups(res.data?.order_groups);
       if (has()) return;
     }
@@ -207,7 +207,7 @@ export function useOrderDetail(orderId) {
 
 export async function startMyOrder(orderId) {
   const id = String(orderId);
-  const res = await startOnlineOrder({ order_id: id });
+  const res = await third_party_start_online_order({ order_id: id });
   if (res?.status === true) {
     patchOrder(id, {
       started_at: res.data?.started_at ?? new Date().toISOString(),
@@ -239,7 +239,7 @@ export async function submitMyOrderReport(orderId, { message = "", files = [] })
   const body = { order_id: id };
   if (message.trim()) body.message = message.trim();
   if (photos.length) body.photos = photos;
-  const res = await storeOrderReport(body);
+  const res = await third_party_store_order_report(body);
   if (res?.status === true && res.data?.report) {
     const cur = state.reports[id]?.list ?? [];
     setState({ reports: { ...state.reports, [id]: { list: [...cur, res.data.report], loading: false, error: "" } } });
@@ -250,7 +250,7 @@ export async function submitMyOrderReport(orderId, { message = "", files = [] })
 
 export async function completeMyOrder(orderId) {
   const id = String(orderId);
-  const res = await completeOnlineOrder({ order_id: id });
+  const res = await third_party_complete_online_order({ order_id: id });
   if (res?.status === true) {
     const prev = state.byId[id];
     if (prev) {
@@ -275,7 +275,7 @@ export function useOrderReports(orderId) {
     if (!id || state.reports[id]) return;
     once(`reports:${id}`, async () => {
       setState({ reports: { ...state.reports, [id]: { list: [], loading: true, error: "" } } });
-      const res = await retrieveOrderReports({ order_id: id });
+      const res = await retrieve_third_party_order_reports({ order_id: id });
       const list = res?.status === true && Array.isArray(res.data?.reports) ? res.data.reports : [];
       const error = res?.status === true ? "" : res?.message || "載入報告失敗";
       setState({ reports: { ...state.reports, [id]: { list, loading: false, error } } });
@@ -292,7 +292,7 @@ export function useMyQuote(orderId) {
   useEffect(() => {
     if (state.quotes) return;
     once("quotes", async () => {
-      const res = await retrieveQuotes({ page: 1 });
+      const res = await retrieve_third_party_quotes({ page: 1 });
       setState({ quotes: res?.status === true && Array.isArray(res.data?.quotes) ? res.data.quotes : [] });
     });
   }, []);
@@ -313,7 +313,7 @@ export function useAcceptOrder() {
     if (accepting) return;
     setAccepting(true);
     setError("");
-    const res = await acceptOnlineOrder({ order_ids: orderIds });
+    const res = await third_party_accept_online_order({ order_ids: orderIds });
     setAccepting(false);
     if (res?.status !== true) {
       setError(res?.message || "接單失敗");
@@ -403,7 +403,7 @@ export function whatsappUrlFromPhone(phoneNumber) {
 
 export async function fetchGuestWhatsAppUrl({ orderId, phoneNumber }) {
   if (!orderId) return whatsappUrlFromPhone(phoneNumber);
-  const body = await guestWhatsApp({ order_id: orderId });
+  const body = await supplier_order_guest_whatsapp({ order_id: orderId });
   if (body?.status === true) {
     const fromApi = pickUrl(body.data) ?? pickUrl(body);
     if (fromApi) return fromApi;

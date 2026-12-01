@@ -8,7 +8,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { getGlobal } from "@/actions/Authenticate";
+import { third_party_global } from "@/actions/Authenticate";
 import { useSession } from "@/context/SessionContext";
 import {
   deleteGlobalData,
@@ -46,7 +46,7 @@ async function fetchThirdPartyGlobal(locale, { force = false } = {}) {
 
   let inflight = globalInflightByLocale.get(key);
   if (!inflight) {
-    inflight = getGlobal({}, locale)
+    inflight = third_party_global({}, locale)
       .then((result) => {
         if (result?.status && result.data) {
           writeCachedGlobalData(result.data);

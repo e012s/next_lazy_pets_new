@@ -253,8 +253,8 @@ export function sessionFromProfileResponse(res) {
 }
 
 export async function readClientSession() {
-  const { getProfile } = await import("@/actions/Authenticate");
-  const res = await getProfile();
+  const { retrieve_third_party_user_profile } = await import("@/actions/Authenticate");
+  const res = await retrieve_third_party_user_profile();
   const session = sessionFromProfileResponse(res);
   return res?.transient ? { ...session, transient: true } : session;
 }

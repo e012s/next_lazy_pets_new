@@ -22,28 +22,28 @@ export default useAuthenticate;
 
 export function useAuthenticate() {
   return {
-    getGlobal,
-    login,
-    verification,
+    third_party_global,
+    third_party_login_send_code,
+    third_party_login_verify_code,
     logout,
-    sendDeviceToken,
-    getProfile,
-    getServices,
-    getSkills,
-    applyThirdParties,
-    retrieveNewOrders,
-    acceptOnlineOrder,
-    submitQuote,
-    retrieveQuotes,
-    retrieveWallet,
-    walletTopUp,
-    retrieveMyOrders,
-    startOnlineOrder,
-    storeOrderReport,
-    retrieveOrderReports,
-    completeOnlineOrder,
-    retrieveOrderDetail,
-    guestWhatsApp,
+    device_token,
+    retrieve_third_party_user_profile,
+    retrieve_third_party_services,
+    retrieve_third_party_skills,
+    apply_third_parties,
+    retrieve_third_party_new_orders,
+    third_party_accept_online_order,
+    third_party_submit_quote,
+    retrieve_third_party_quotes,
+    retrieve_third_party_wallet,
+    third_party_wallet_top_up,
+    retrieve_third_party_my_orders,
+    third_party_start_online_order,
+    third_party_store_order_report,
+    retrieve_third_party_order_reports,
+    third_party_complete_online_order,
+    retrieve_third_party_order_detail,
+    supplier_order_guest_whatsapp,
   };
 }
 
@@ -56,7 +56,7 @@ function fail(error, message) {
 
 /* ── 1. 啟動／登入／推播綁定 ── */
 
-export async function getGlobal(form = {}, locale) {
+export async function third_party_global(form = {}, locale) {
   if (isLocalLoginMode()) return { status: true, data: mockThirdPartyGlobalData() };
   try {
     const res = await api.post("third_party_global", form, locale ? { params: { locale } } : undefined);
@@ -66,7 +66,7 @@ export async function getGlobal(form = {}, locale) {
   }
 }
 
-export async function login(form) {
+export async function third_party_login_send_code(form) {
   if (isLocalLoginMode()) return localLoginSendCode(form);
   try {
     const res = await api.workspace.post("third_party_login_send_code", form);
@@ -76,7 +76,7 @@ export async function login(form) {
   }
 }
 
-export async function verification(form) {
+export async function third_party_login_verify_code(form) {
   if (isLocalLoginMode()) return localLoginVerifyCode(form);
   try {
     const res = await api.post("third_party_login_verify_code", form);
@@ -106,7 +106,7 @@ export async function logout() {
   resetOrdersCache();
 }
 
-export async function sendDeviceToken(form) {
+export async function device_token(form) {
   try {
     const res = await api.post("device_token", form);
     return res.data;
@@ -118,7 +118,7 @@ export async function sendDeviceToken(form) {
 /* ── 2. 個人資料／申請開通服務 ── */
 
 /** 網絡失敗時回 `transient: true`，SessionContext 會保留舊 session。 */
-export async function getProfile() {
+export async function retrieve_third_party_user_profile() {
   try {
     const res = await api.post("retrieve_third_party_user_profile", {});
     return res.data;
@@ -127,7 +127,7 @@ export async function getProfile() {
   }
 }
 
-export async function getServices(form = {}) {
+export async function retrieve_third_party_services(form = {}) {
   try {
     const res = await api.post("retrieve_third_party_services", form);
     return res.data;
@@ -137,7 +137,7 @@ export async function getServices(form = {}) {
 }
 
 /** 不需 token；`service` 1 維修／2 寵物（選填）。 */
-export async function getSkills({ service } = {}) {
+export async function retrieve_third_party_skills({ service } = {}) {
   try {
     const res = await api.post("retrieve_third_party_skills", service != null ? { service: Number(service) } : {});
     return res.data;
@@ -147,7 +147,7 @@ export async function getSkills({ service } = {}) {
 }
 
 /** multipart（身份證／證書檔案）：網頁走 `/api/apply_third_parties` BFF，App 直接打 workspace。 */
-export async function applyThirdParties(formData) {
+export async function apply_third_parties(formData) {
   const native = isCapacitorApp();
   const base = native
     ? `${appConfig.apiBaseUrl.replace(/\/$/, "")}/apply_third_parties`
@@ -174,7 +174,7 @@ export async function applyThirdParties(formData) {
 /* ── 3. 訂單池 ── */
 
 /** `service` 1 維修／2 寵物（必填）；`region_filter`、`day_filter`、`page` 選填。 */
-export async function retrieveNewOrders(form) {
+export async function retrieve_third_party_new_orders(form) {
   try {
     const res = await api.post("retrieve_third_party_new_orders", form);
     return res.data;
@@ -186,7 +186,7 @@ export async function retrieveNewOrders(form) {
 /* ── 4. 寵物接單 ── */
 
 /** `order_ids` 原樣傳回池卡片的 `order_ids`（只限寵物）。 */
-export async function acceptOnlineOrder(form) {
+export async function third_party_accept_online_order(form) {
   try {
     const res = await api.post("third_party_accept_online_order", form);
     return res.data;
@@ -201,7 +201,7 @@ export async function acceptOnlineOrder(form) {
  * `order_id` = 池的 `first_order_id`；`price_type` 1 固定價（`price`）／2 範圍（`price_min`、`price_max`）；
  * `visit_time_type` 1 跟客人時間／2 建議時間（`visit_date` Y-m-d、`visit_time_from`、`visit_time_to`）。
  */
-export async function submitQuote(form) {
+export async function third_party_submit_quote(form) {
   try {
     const res = await api.post("third_party_submit_quote", form);
     return res.data;
@@ -211,7 +211,7 @@ export async function submitQuote(form) {
 }
 
 /** `status` 1–5、`page`（每頁 10）選填。 */
-export async function retrieveQuotes(form = {}) {
+export async function retrieve_third_party_quotes(form = {}) {
   try {
     const res = await api.post("retrieve_third_party_quotes", form);
     return res.data;
@@ -223,7 +223,7 @@ export async function retrieveQuotes(form = {}) {
 /* ── 6. 儲值金 ── */
 
 /** `page`、`per_page`；`with_client_token: 1` 多回 Braintree client token。 */
-export async function retrieveWallet(form = {}) {
+export async function retrieve_third_party_wallet(form = {}) {
   try {
     const res = await api.post("retrieve_third_party_wallet", form);
     return res.data;
@@ -233,7 +233,7 @@ export async function retrieveWallet(form = {}) {
 }
 
 /** `amount` 必須是 `top_up_options` 之一；`payment_method_nonce` 來自 Drop-in。 */
-export async function walletTopUp(form) {
+export async function third_party_wallet_top_up(form) {
   try {
     const res = await api.post("third_party_wallet_top_up", form);
     return res.data;
@@ -245,7 +245,7 @@ export async function walletTopUp(form) {
 /* ── 7. 我的訂單／開始服務／報告／完成 ── */
 
 /** `tab` 1 今日／2 即將／3 已完成；`service`、`page`（每頁 10）選填。不可用於 /income。 */
-export async function retrieveMyOrders(form = {}) {
+export async function retrieve_third_party_my_orders(form = {}) {
   try {
     const res = await api.post("retrieve_third_party_my_orders", form);
     return res.data;
@@ -254,7 +254,7 @@ export async function retrieveMyOrders(form = {}) {
   }
 }
 
-export async function startOnlineOrder(form) {
+export async function third_party_start_online_order(form) {
   try {
     const res = await api.post("third_party_start_online_order", form);
     return res.data;
@@ -264,7 +264,7 @@ export async function startOnlineOrder(form) {
 }
 
 /** `order_id`、`message`、`photos`（base64 data URL 陣列；/api 代理只轉 JSON）。 */
-export async function storeOrderReport(form) {
+export async function third_party_store_order_report(form) {
   try {
     const res = await api.post("third_party_store_order_report", form);
     return res.data;
@@ -273,7 +273,7 @@ export async function storeOrderReport(form) {
   }
 }
 
-export async function retrieveOrderReports(form) {
+export async function retrieve_third_party_order_reports(form) {
   try {
     const res = await api.post("retrieve_third_party_order_reports", form);
     return res.data;
@@ -282,7 +282,7 @@ export async function retrieveOrderReports(form) {
   }
 }
 
-export async function completeOnlineOrder(form) {
+export async function third_party_complete_online_order(form) {
   try {
     const res = await api.post("third_party_complete_online_order", form);
     return res.data;
@@ -293,7 +293,7 @@ export async function completeOnlineOrder(form) {
 
 /* ── API 文件未有（呼叫方會退回電話 WhatsApp） ── */
 
-export async function guestWhatsApp(form) {
+export async function supplier_order_guest_whatsapp(form) {
   try {
     const res = await api.post("supplier_order_guest_whatsapp", form);
     return res.data;
@@ -303,7 +303,7 @@ export async function guestWhatsApp(form) {
 }
 
 /** 文件未有師傅端詳情 API；保留給後端日後加。 */
-export async function retrieveOrderDetail(form) {
+export async function retrieve_third_party_order_detail(form) {
   try {
     const res = await api.post("retrieve_third_party_order_detail", form);
     return res.data;

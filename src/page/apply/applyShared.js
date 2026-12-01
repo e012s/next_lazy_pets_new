@@ -6,7 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useRefreshSession, useSession } from "@/context/SessionContext";
 import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
 import { navigate } from "@/library/navigation";
-import { getSkills } from "@/actions/Authenticate";
+import { retrieve_third_party_skills } from "@/actions/Authenticate";
 import {
   buildApplyFormStepperSteps,
   primeSessionAfterApply,
@@ -24,7 +24,7 @@ function useApplyThirdPartySkills(serviceId) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const result = await getSkills({ service: serviceId });
+      const result = await retrieve_third_party_skills({ service: serviceId });
       if (cancelled) return;
       if (result?.status && Array.isArray(result.data?.services)) {
         setServices(result.data.services);

@@ -5,7 +5,7 @@ import {
   REPAIR_SERVICE_GROUPS_FALLBACK,
 } from "@/services/auth";
 import { phone as formatPhoneDisplay, validateDob } from "@/services/functionService";
-import { applyThirdParties } from "@/actions/Authenticate";
+import { apply_third_parties } from "@/actions/Authenticate";
 
 /* ── applyStatus ── */
 
@@ -1157,5 +1157,5 @@ async function submitApplyFormData(appendFields) {
     const message = err instanceof Error ? err.message : "申請提交失敗";
     return { status: false, message };
   }
-  return applyThirdParties(formData);
+  return apply_third_parties(formData);
 }

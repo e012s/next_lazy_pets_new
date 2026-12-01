@@ -1,6 +1,6 @@
 "use client";
 
-import { retrieveWallet, walletTopUp } from "@/actions/Authenticate";
+import { retrieve_third_party_wallet, third_party_wallet_top_up } from "@/actions/Authenticate";
 import { useEffect, useSyncExternalStore } from "react";
 import { useSession } from "@/context/SessionContext";
 
@@ -115,14 +115,14 @@ export async function retrieveThirdPartyWallet({
 } = {}) {
   const body = { page, per_page: perPage };
   if (withClientToken) body.with_client_token = 1;
-  const res = await retrieveWallet(body);
+  const res = await retrieve_third_party_wallet(body);
   if (res?.status !== true) return { ok: false, message: res?.message || "載入儲值金失敗" };
   return { ok: true, data: normalizeWallet(res.data) };
 }
 
 /** POST third_party_wallet_top_up — `amount` must be one of `top_up_options`. */
 export async function thirdPartyWalletTopUp({ amount, paymentMethodNonce }) {
-  const res = await walletTopUp({
+  const res = await third_party_wallet_top_up({
     amount,
     payment_method_nonce: paymentMethodNonce,
   });

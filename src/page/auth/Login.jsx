@@ -20,7 +20,7 @@ const HK = {
 export default function Login() {
   const pathname = useAppPathname();
   const session = useSession();
-  const { login } = useAuthenticate();
+  const { third_party_login_send_code } = useAuthenticate();
   const [phoneNumber, setPhoneNumber] = useState("");
   const [toast, setToast] = useState("");
   const [isLoading, setIsLoading] = useState(false);
@@ -77,7 +77,7 @@ export default function Login() {
     const startedAt = Date.now();
     setIsLoading(true);
     setToast("");
-    const res = await login(
+    const res = await third_party_login_send_code(
       thirdPartyLoginForm({
         phone: phoneNumber,
         usePrefix: LOGIN_PHONE_USE_PREFIX_DEFAULT,

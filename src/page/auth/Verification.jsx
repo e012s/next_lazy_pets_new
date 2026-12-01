@@ -13,7 +13,7 @@ import { localPhoneDigits, thirdPartyLoginForm } from "@/services/functionServic
 const REJECTED = "此電話號碼未能登入";
 
 export default function Verification({ phone = "", usePhonePrefix = false }) {
-    const { login, verification } = useAuthenticate();
+    const { third_party_login_send_code, third_party_login_verify_code } = useAuthenticate();
     const digits = localPhoneDigits(phone);
     const validPhone = digits.length === 8;
     const [code, setCode] = useState(["", "", "", "", "", ""]);
@@ -42,7 +42,7 @@ export default function Verification({ phone = "", usePhonePrefix = false }) {
         // eslint-disable-next-line react-hooks/purity -- OTP submit handler, not render
         const startedAt = Date.now();
         setIsLoading(true);
-        const result = await verification(
+        const result = await third_party_login_verify_code(
             thirdPartyLoginForm({
                 phone: digits,
                 code: entered,
@@ -115,7 +115,7 @@ export default function Verification({ phone = "", usePhonePrefix = false }) {
         }
         setLoadingLabel("發送中…");
         setIsLoading(true);
-        const res = await login(
+        const res = await third_party_login_send_code(
             thirdPartyLoginForm({ phone: digits, usePrefix: usePhonePrefix }),
         );
         setIsLoading(false);
