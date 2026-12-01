@@ -7,6 +7,7 @@ import { getBoardingNotice } from "@/services/mock/boardingNotices";
 import { navigate } from "@/library/navigation";
 import { money, orderLogPath } from "@/services/functionService";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
+import { VideoThumbnail, videoRe } from "@/components/orders/dailyLogMedia";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import {
   InfoRow,
@@ -215,19 +216,12 @@ function DailyPhotoLog({ assignment }) {
                       key={`${item.src}-${index}`}
                       type="button"
                       onClick={() => open(sources, index)}
-                      aria-label={item.type === "video" ? "播放影片" : `查看相片 ${index + 1}`}
+                      aria-label={item.type === "video" || videoRe.test(item.src ?? "") ? "播放影片" : `查看相片 ${index + 1}`}
                       className={`relative flex size-[72px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[8px] active:opacity-90 ${item.type === "video" ? "bg-[#4d5257] text-white" : "bg-[#e6e9ee]"
                         }`}
                     >
-                      {item.type === "video" ? (
-                        <>
-                          <i className="f7-icons text-[16px] leading-none" aria-hidden>
-                            play_fill
-                          </i>
-                          {item.duration ? (
-                            <span className="mt-1 text-[12px] leading-normal">{item.duration}</span>
-                          ) : null}
-                        </>
+                      {item.type === "video" || videoRe.test(item.src ?? "") ? (
+                        <VideoThumbnail src={item.src} duration={item.duration} playIconClass="size-8" />
                       ) : (
                         <img src={item.src} alt="" className="size-full object-cover" />
                       )}
@@ -405,7 +399,6 @@ function BoardingDetail({ assignment: base }) {
 
 function RepairDetail({ assignment }) {
   const [detailsOpen, setDetailsOpen] = useState(true);
-  /* 你的報價 = retrieve_third_party_quotes 裡這張單的報價 */
   const { quote } = useMyQuote(assignment.id);
   const detail = repairDetailFromAssignment({ ...assignment, quoteMain: quotePriceLabel(quote) });
 

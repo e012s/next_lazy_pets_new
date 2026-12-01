@@ -1,8 +1,34 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 export const videoRe = /\.(mov|mp4|webm|m4v)(\?|$)/i;
+
+/** `0:16`, `1:05`, or `1:02:03` when >= 1 hour. */
+export function formatVideoDuration(seconds) {
+  const n = Number(seconds);
+  if (!Number.isFinite(n) || n < 0) return "";
+  const total = Math.round(n);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${s}`;
+  return `${m}:${s}`;
+}
+
+/** Accept a preformatted `0:16` string, or seconds as a number / numeric string. */
+export function durationLabel(value) {
+  if (value == null || value === "") return "";
+  if (typeof value === "string") {
+    const s = value.trim();
+    if (!s) return "";
+    if (/^\d+:\d{2}(:\d{2})?$/.test(s)) return s;
+    const asNum = Number(s);
+    if (Number.isFinite(asNum)) return formatVideoDuration(asNum);
+    return s;
+  }
+  return formatVideoDuration(value);
+}
 
 /** @param {Array<{ src?: string; type?: string }>} media */
 export function mediaItemSources(media) {
@@ -13,27 +39,22 @@ export function mediaItemSources(media) {
 export function VideoThumbnail({ src, duration, playIconClass = "size-10" }) {
   const videoRef = useRef(null);
   const [failed, setFailed] = useState(false);
+  const provided = durationLabel(duration);
+  const [meta, setMeta] = useState({ src: "", label: "" });
+  const label = provided || (meta.src === src ? meta.label : "");
 
-  useEffect(() => {
-    const el = videoRef.current;
-    if (!el || failed) return;
-
-    const seekToPreview = () => {
-      try {
-        const t = Number.isFinite(el.duration) && el.duration > 0 ? Math.min(0.05, el.duration * 0.01) : 0.01;
-        if (el.currentTime < t) el.currentTime = t;
-      } catch {
-        /* ignore seek errors before metadata */
-      }
-    };
-
-    el.addEventListener("loadeddata", seekToPreview);
-    el.addEventListener("loadedmetadata", seekToPreview);
-    return () => {
-      el.removeEventListener("loadeddata", seekToPreview);
-      el.removeEventListener("loadedmetadata", seekToPreview);
-    };
-  }, [src, failed]);
+  function applyMeta(el) {
+    if (!el) return;
+    try {
+      const t = Number.isFinite(el.duration) && el.duration > 0 ? Math.min(0.05, el.duration * 0.01) : 0.01;
+      if (el.currentTime < t) el.currentTime = t;
+    } catch {
+      /* ignore seek errors before metadata */
+    }
+    if (provided) return;
+    const text = formatVideoDuration(el.duration);
+    if (text) setMeta({ src, label: text });
+  }
 
   return (
     <>
@@ -45,6 +66,9 @@ export function VideoThumbnail({ src, duration, playIconClass = "size-10" }) {
           playsInline
           preload="metadata"
           aria-hidden
+          onLoadedMetadata={(e) => applyMeta(e.currentTarget)}
+          onLoadedData={(e) => applyMeta(e.currentTarget)}
+          onDurationChange={(e) => applyMeta(e.currentTarget)}
           onError={() => setFailed(true)}
           className="absolute inset-0 size-full object-cover"
         />
@@ -61,9 +85,9 @@ export function VideoThumbnail({ src, duration, playIconClass = "size-10" }) {
           </i>
         </span>
       </span>
-      {duration ? (
-        <span className="absolute bottom-1.5 left-1.5 rounded bg-black/55 px-1.5 py-0.5 text-[11px] font-medium text-white">
-          {duration}
+      {label ? (
+        <span className="pointer-events-none absolute right-1 bottom-1 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-white">
+          {label}
         </span>
       ) : null}
     </>

@@ -5,7 +5,7 @@ import { iconSrc } from "@/icons/sources";
 import { ReviewStarRow } from "@/components/orders/ReviewStars";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
-import { mediaItemSources } from "@/components/orders/dailyLogMedia";
+import { mediaItemSources, VideoThumbnail, videoRe } from "@/components/orders/dailyLogMedia";
 import { FreeMode } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 
@@ -149,14 +149,19 @@ function reportEntryMedia(entry) {
 function ReportPhotoThumb({ item, sources, index, className, onOpen }) {
   const src = item.src || SAMPLE_REPORT_PHOTO;
   const list = sources.length ? sources : [src];
+  const isVideo = item.type === "video" || videoRe.test(src);
   return (
     <button
       type="button"
-      aria-label={`查看相片 ${index + 1}`}
+      aria-label={isVideo ? "播放影片" : `查看相片 ${index + 1}`}
       onClick={() => onOpen(list, index)}
       className={`relative block overflow-hidden rounded-[6px] p-0 ${className}`}
     >
-      <img src={src} alt="" className="size-full object-cover" />
+      {isVideo ? (
+        <VideoThumbnail src={src} duration={item.duration} playIconClass="size-8" />
+      ) : (
+        <img src={src} alt="" className="size-full object-cover" />
+      )}
     </button>
   );
 }
