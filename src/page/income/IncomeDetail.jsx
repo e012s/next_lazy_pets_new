@@ -1,7 +1,7 @@
 "use client";
 
 import { getIncome } from "@/services/mock/income";
-import { money } from "@/services/functionService";
+import { money, orderDetailPath } from "@/services/functionService";
 import { navigate } from "@/library/navigation";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 export default function IncomeDetail({ id }) {
@@ -56,7 +56,7 @@ export default function IncomeDetail({ id }) {
             : "已計入 10 月結單，11月7日以 FPS 發放。")}
       </p>
     </section>
-    {record.id === "inc-cl52301" ? (<button type="button" onClick={() => navigate("/orders/CL52301")} className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-brand bg-white px-4 text-title font-medium text-brand transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+    {record.id === "inc-cl52301" ? (<button type="button" onClick={() => navigate(orderDetailPath("CL52301", { back: "/income" }))} className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-brand bg-white px-4 text-title font-medium text-brand transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
       查看已完成訂單
     </button>) : null}
     <button type="button" onClick={() => navigate("/income")} className="inline-flex h-11 w-full items-center justify-center rounded-xl border border-brand bg-white px-4 text-title font-medium text-brand transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">

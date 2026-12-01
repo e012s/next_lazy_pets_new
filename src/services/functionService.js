@@ -141,14 +141,46 @@ export function readAppPathname() {
 
 /* ── orderRoutes ── */
 
-/** Unified order detail URL (`/order-details/:orderId`). */
+/** Placeholder segment exported by `generateStaticParams` for Capacitor static builds. */
+export const STATIC_ROUTE_ID = "_";
+
+/** Prefer `?id=` over a `_` path param so static-export pages can read the real id. */
+export function routeParamId(searchId, paramId) {
+  const queryId = String(searchId ?? "").trim();
+  if (queryId && queryId !== STATIC_ROUTE_ID) return queryId;
+  const pathId = String(paramId ?? "").trim();
+  if (pathId && pathId !== STATIC_ROUTE_ID) return pathId;
+  return "";
+}
+
+function staticIdPath(pathname, orderId, extra) {
+  const q = new URLSearchParams();
+  const id = String(orderId ?? "").trim();
+  if (id && id !== STATIC_ROUTE_ID) q.set("id", id);
+  if (extra) {
+    for (const [key, value] of Object.entries(extra)) {
+      if (value != null && value !== "") q.set(key, String(value));
+    }
+  }
+  const qs = q.toString();
+  return qs ? `${pathname}?${qs}` : pathname;
+}
+
+/** Unified order detail URL (`/order-details/_/?id=`). */
 export function orderDetailPath(orderId, { back } = {}) {
-  const id = encodeURIComponent(String(orderId ?? "").trim());
-  if (!id) return "/order-details";
-  const base = `/order-details/${id}`;
-  if (!back) return base;
-  const q = new URLSearchParams({ back: String(back) });
-  return `${base}?${q}`;
+  return staticIdPath(`/order-details/${STATIC_ROUTE_ID}`, orderId, back ? { back } : undefined);
+}
+
+export function orderMapPath(orderId) {
+  return staticIdPath(`/orders/${STATIC_ROUTE_ID}/map`, orderId);
+}
+
+export function orderLogPath(orderId) {
+  return staticIdPath(`/orders/${STATIC_ROUTE_ID}/log`, orderId);
+}
+
+export function orderReportPath(orderId) {
+  return staticIdPath(`/orders/${STATIC_ROUTE_ID}/report`, orderId);
 }
 
 /* ── phoneApi ── */

@@ -1,16 +1,13 @@
-import { redirect } from "next/navigation";
-import { orderDetailPath } from "@/services/functionService";
+import RedirectToOrderDetails from "@/components/RedirectToOrderDetails";
 
 export const metadata = { title: "訂單詳情" };
 
-export const dynamicParams = true;
-
+/** App 靜態打包用；真實 id 仍由網址讀取。 */
 export function generateStaticParams() {
-  return [];
+  return [{ id: "_" }];
 }
 
 /** Legacy my-orders detail → unified route (map/report stay under `/orders/…`). */
-export default async function Page({ params }) {
-  const { id } = await params;
-  redirect(orderDetailPath(id, { back: "/orders" }));
+export default function Page() {
+  return <RedirectToOrderDetails back="/orders" />;
 }

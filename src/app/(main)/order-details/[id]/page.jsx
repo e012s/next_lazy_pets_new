@@ -3,10 +3,9 @@ import { frame } from "@/library/frame";
 
 export const metadata = { title: "訂單詳情" };
 
-export const dynamicParams = true;
-
+/** App 靜態打包用；真實 id 仍由網址讀取。 */
 export function generateStaticParams() {
-  return [];
+  return [{ id: "_" }];
 }
 
 export default function Page({ params }) {

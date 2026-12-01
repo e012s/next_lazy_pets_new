@@ -1,4 +1,5 @@
 import { Capacitor } from "@capacitor/core";
+import { Preferences } from "@capacitor/preferences";
 import appConfig from "../../appconfig.json";
 
 /* ── capacitorApp ── */
@@ -74,15 +75,9 @@ function isNative() {
   return typeof window !== "undefined" && Capacitor.isNativePlatform();
 }
 
-async function preferences() {
-  const { Preferences } = await import("@capacitor/preferences");
-  return Preferences;
-}
-
 async function removeWorkspaceTokenFromPreferences() {
   if (!isNative()) return;
   try {
-    const Preferences = await preferences();
     await Preferences.remove({ key: WORKSPACE_TOKEN_KEY });
   } catch {
     // plugin unavailable (e.g. web build in browser)
@@ -96,23 +91,25 @@ async function removeWorkspaceTokenFromPreferences() {
 export async function loadToken() {
   if (typeof window === "undefined" || !isNative()) return null;
 
-  const Preferences = await preferences();
-  const { value } = await Preferences.get({ key: WORKSPACE_TOKEN_KEY });
-  if (value) return value;
+  try {
+    const { value } = await Preferences.get({ key: WORKSPACE_TOKEN_KEY });
+    if (value) return value;
 
-  const legacy = window.localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY);
-  if (!legacy) return null;
+    const legacy = window.localStorage.getItem(LEGACY_TOKEN_STORAGE_KEY);
+    if (!legacy) return null;
 
-  await Preferences.set({ key: WORKSPACE_TOKEN_KEY, value: legacy });
-  window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
-  return legacy;
+    await Preferences.set({ key: WORKSPACE_TOKEN_KEY, value: legacy });
+    window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);
+    return legacy;
+  } catch {
+    return null;
+  }
 }
 
 /** Web: no-op. Native: Preferences only (never expose token to web storage). */
 export async function saveToken(token) {
   if (typeof window === "undefined" || !isNative()) return;
 
-  const Preferences = await preferences();
   if (token == null || token === "") {
     await Preferences.remove({ key: WORKSPACE_TOKEN_KEY });
     window.localStorage.removeItem(LEGACY_TOKEN_STORAGE_KEY);

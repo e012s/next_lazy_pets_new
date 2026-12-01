@@ -153,6 +153,21 @@ export function rememberPoolGroups(groups) {
   setState({ pool });
 }
 
+/** After a live quote, store the submitted fields and invalidate the quotes cache. */
+export function markPoolQuoted(orderId, quote) {
+  const id = String(orderId ?? "").trim();
+  if (!id) return;
+  const group = state.pool[id];
+  const submitted = quote && typeof quote === "object" ? quote : null;
+  const myQuote =
+    submitted ??
+    (group?.my_quote && typeof group.my_quote === "object" ? group.my_quote : {});
+  setState({
+    pool: group ? { ...state.pool, [id]: { ...group, my_quote: myQuote } } : state.pool,
+    quotes: null,
+  });
+}
+
 function ensureOrder(id) {
   return once(`find:${id}`, async () => {
     const has = () => state.byId[id] || state.pool[id];
@@ -295,7 +310,7 @@ export function useMyQuote(orderId) {
       const res = await retrieve_third_party_quotes({ page: 1 });
       setState({ quotes: res?.status === true && Array.isArray(res.data?.quotes) ? res.data.quotes : [] });
     });
-  }, []);
+  }, [snap.quotes]);
   return {
     loading: snap.quotes == null,
     quote: (snap.quotes ?? []).find((q) => String(q.order_id) === id) ?? null,

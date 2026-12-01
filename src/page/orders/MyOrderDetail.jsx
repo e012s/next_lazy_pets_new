@@ -5,7 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
 import { getBoardingNotice } from "@/services/mock/boardingNotices";
 import { navigate } from "@/library/navigation";
-import { money } from "@/services/functionService";
+import { money, orderLogPath } from "@/services/functionService";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import {
@@ -183,7 +183,7 @@ function DailyPhotoLog({ assignment }) {
   const { open } = usePhotoBrowser();
   const logs = assignment.logs ?? [];
   if (logs.length === 0) return null;
-  const logHref = `/orders/${assignment.id}/log`;
+  const logHref = orderLogPath(assignment.id);
 
   return (
     <section className={`${boardingCardClass} px-5 pt-[18px] pb-4`}>
@@ -254,7 +254,7 @@ function BoardingDetail({ assignment: base }) {
   const fee = assignment.fee;
   const boarding = assignment.status === "in_progress";
   const logPending = boarding && (assignment.logs ?? []).some((entry) => entry.pending);
-  const logHref = `/orders/${assignment.id}/log`;
+  const logHref = orderLogPath(assignment.id);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const notice = getBoardingNotice(searchParams.get("notice"));
@@ -267,7 +267,10 @@ function BoardingDetail({ assignment: base }) {
   }
 
   function openNotice(type) {
-    navigate(`${pathname}?notice=${type}`, "replace");
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("notice", type);
+    const qs = params.toString();
+    navigate(qs ? `${pathname}?${qs}` : pathname, "replace");
   }
 
   return (

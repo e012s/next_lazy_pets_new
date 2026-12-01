@@ -1,14 +1,12 @@
-import { redirect } from "next/navigation";
+import { RedirectToOrderReport } from "@/components/RedirectToOrderDetails";
 
 export const metadata = { title: "提交報告" };
 
-export const dynamicParams = true;
-
+/** App 靜態打包用；真實 id 仍由網址讀取。 */
 export function generateStaticParams() {
-  return [];
+  return [{ id: "_" }];
 }
 
-export default async function Page({ params }) {
-  const { id } = await params;
-  redirect(`/orders/${id}/report`);
+export default function Page() {
+  return <RedirectToOrderReport />;
 }

@@ -2,7 +2,7 @@
 
 import { iconSrc } from "@/icons/sources";
 import { navigate } from "@/library/navigation";
-import { orderDetailPath } from "@/services/functionService";
+import { orderDetailPath, orderMapPath, orderReportPath } from "@/services/functionService";
 import { useEffect, useMemo, useState } from "react";
 import { InPageLoading } from "@/components/Loading";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
@@ -231,7 +231,7 @@ export default function MyOrders() {
                 <p className="text-[14px] leading-normal text-[#797979]">{order.place}</p>
                 <button
                   type="button"
-                  onClick={() => navigate(`/orders/${order.id}/map`)}
+                  onClick={() => navigate(orderMapPath(order.id))}
                   className="mt-[10px] inline-flex h-10 items-center justify-center rounded-[8px] bg-[#0091b2] px-[18px] text-[14px] font-bold leading-normal text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 >
                   查看地圖
@@ -273,7 +273,7 @@ export default function MyOrders() {
                     更新日誌
                   </button>
                 ) : order.status === "in_progress" ? (
-                  <button type="button" onClick={() => navigate(`/orders/${order.id}/report`)} className={outlineBtn}>
+                  <button type="button" onClick={() => navigate(orderReportPath(order.id))} className={outlineBtn}>
                     提交報告
                   </button>
                 ) : (

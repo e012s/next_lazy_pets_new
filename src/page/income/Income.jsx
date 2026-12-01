@@ -1,8 +1,10 @@
 "use client";
 
 
+import { useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
+import { downloadAppFile } from "@/library/downloadAppFile";
 import { navigate } from "@/library/navigation";
 import { money } from "@/services/functionService";
 import { RegisteredData } from "@/components/RegisteredData";
@@ -46,16 +48,6 @@ function incomeTabFromPath(pathname) {
   if (segment === "wallet") return "wallet";
   if (segment === "history") return "history";
   return "income";
-}
-
-function downloadIncomeStatement(monthId) {
-  const link = document.createElement("a");
-  link.href = INCOME_STATEMENT_SAMPLE_PDF;
-  link.download = `lazy-pets-statement-${monthId}.pdf`;
-  link.rel = "noopener";
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
 }
 
 function incomeTabPath(tab, filter) {
@@ -353,6 +345,7 @@ function HistoryTab({ filter, onFilterChange }) {
   const error = !wallet.data ? wallet.error : "";
   const moreLoading = wallet.moreLoading;
   const moreError = wallet.moreError;
+  const [statementBusy, setStatementBusy] = useState(null);
 
   function retry() {
     loadWallet({ force: true });
@@ -360,6 +353,25 @@ function HistoryTab({ filter, onFilterChange }) {
 
   function loadMore() {
     loadMoreWallet();
+  }
+
+  async function downloadStatement(monthId) {
+    if (statementBusy) return;
+    setStatementBusy(monthId);
+    try {
+      await downloadAppFile({
+        url: INCOME_STATEMENT_SAMPLE_PDF,
+        filename: `lazy-pets-statement-${monthId}.pdf`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      if (/cancel|canceled|dismiss|abort/i.test(message)) return;
+      if (typeof window !== "undefined") {
+        window.alert("下載月結單失敗，請稍後再試。");
+      }
+    } finally {
+      setStatementBusy(null);
+    }
   }
 
   return (
@@ -408,8 +420,10 @@ function HistoryTab({ filter, onFilterChange }) {
                 </div>
                 <button
                   type="button"
-                  onClick={() => downloadIncomeStatement(month.id)}
-                  className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-[13px] font-medium text-[#0091b2]"
+                  disabled={statementBusy === month.id}
+                  aria-busy={statementBusy === month.id}
+                  onClick={() => downloadStatement(month.id)}
+                  className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-[13px] font-medium text-[#0091b2] disabled:opacity-50"
                 >
                   <img
                     src={iconSrc["income-download"]}

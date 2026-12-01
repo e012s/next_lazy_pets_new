@@ -73,12 +73,13 @@ export function RepairJobCard({ job: jobProp }) {
           查看訂單詳情
         </button>
         {quoted ? (
-          <span
-            className={`${findTaskPrimaryBtn} pointer-events-none bg-[#e8ecef] text-muted`}
-            aria-disabled="true"
+          <button
+            type="button"
+            className={findTaskPrimaryBtn}
+            onClick={() => navigate(orderDetailPath(job.id))}
           >
-            已報價
-          </span>
+            查看報價
+          </button>
         ) : (
           <button type="button" className={findTaskPrimaryBtn} onClick={() => openQuote(job)}>
             接單

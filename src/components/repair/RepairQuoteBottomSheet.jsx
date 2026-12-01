@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { repairJob } from "@/services/mock/repair";
 import { applyWalletNumbers, loadWallet, useWallet } from "@/hooks/useWallet";
+import { markPoolQuoted } from "@/hooks/useOrders";
 import useAuthenticate from "@/actions/Authenticate";
 import { formatVisitSchedule, parseAmountInput } from "@/services/functionService";
 import { bumpEndTime } from "@/components/repair/TimeScrollWheels";
@@ -149,6 +150,9 @@ export function RepairQuoteBottomSheet() {
       if (Number.isFinite(available) && Number.isFinite(hold)) {
         applyWalletNumbers({ available, hold, balance: available + hold });
       }
+      const submitted = quoteBody(quoteJob.firstOrderId, form);
+      if (res.data?.quote_id != null) submitted.quote_id = res.data.quote_id;
+      markPoolQuoted(quoteJob.id, submitted);
       window.dispatchEvent(
         new CustomEvent(QUOTE_SUBMITTED_EVENT, {
           detail: { id: quoteJob.id, quoteId: res.data?.quote_id ?? null },

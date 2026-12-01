@@ -1,12 +1,11 @@
-import { OrderReportScreen } from "@/pages/orders/OrderReport";
 import { frame } from "@/library/frame";
+import { StaticOrderReport } from "@/components/StaticOrderId";
 
 export const metadata = { title: "提交報告" };
 
-export const dynamicParams = true;
-
+/** App 靜態打包用；真實 id 仍由網址讀取。 */
 export function generateStaticParams() {
-  return [];
+  return [{ id: "_" }];
 }
 
 export default function Page({ params }) {
@@ -16,5 +15,5 @@ export default function Page({ params }) {
 /** 訂單資料在 client 由我的訂單 API 載入；找不到時 OrderReport 會顯示訊息。 */
 async function Body({ params }) {
   const { id } = await params;
-  return <OrderReportScreen id={id} />;
+  return <StaticOrderReport paramId={id} />;
 }

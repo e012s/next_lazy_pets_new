@@ -7,6 +7,10 @@ export const findTaskOutlineBtn =
 export const findTaskPrimaryBtn =
   "inline-flex h-11 w-full min-w-0 flex-1 items-center justify-center rounded-lg bg-brand px-4 text-field font-medium text-white transition active:bg-[#007a96] max-[375px]:flex-none";
 
+/** Same size as findTaskPrimaryBtn, without bg-brand / text-white so Tailwind cannot keep it teal. */
+export const findTaskDisabledBtn =
+  "inline-flex h-11 w-full min-w-0 flex-1 items-center justify-center rounded-lg bg-[#e8ecef] px-4 text-field font-medium text-muted pointer-events-none max-[375px]:flex-none";
+
 export const findTaskCardActionsClass =
   "mt-4 flex flex-row gap-3 max-[375px]:flex-col";
 

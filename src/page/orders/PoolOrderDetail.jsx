@@ -1,13 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { navigate } from "@/library/navigation";
+import { iconSrc } from "@/icons/sources";
 import { FeeCard, InfoRow, orderDetailCardClass } from "@/components/OrderBlocks";
 import { PhotoRow } from "@/components/PhotoRow";
 import { ShellNotice } from "@/components/ShellNotice";
 import { useRepairQuote } from "@/components/repair/RepairQuoteProvider";
+import { QUOTE_SUBMITTED_EVENT } from "@/components/repair/RepairQuoteBottomSheet";
 import { OrderDetailHeaderIcon } from "@/components/orders/detail/OrderDetailHeaderIcon";
-import { useAcceptOrder } from "@/hooks/useOrders";
+import { useAcceptOrder, useMyQuote } from "@/hooks/useOrders";
+import {
+  pickQuote,
+  quoteCustomerMessage,
+  quotePriceLabel,
+  quoteSuggestedVisit,
+} from "@/services/orders";
 import AcceptSuccess from "@/pages/tasks/AcceptSuccess";
 
 const detailEase = "duration-500 ease-[cubic-bezier(0.33,1,0.68,1)]";
@@ -21,11 +29,31 @@ const chevronMotion = `transition-transform ${detailEase} motion-reduce:transiti
  */
 export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
   const [detailsOpen, setDetailsOpen] = useState(true);
+  const [justQuoted, setJustQuoted] = useState(false);
   const { openQuote } = useRepairQuote();
   const { accept, accepting, error: acceptError, accepted, clearAccepted } = useAcceptOrder();
+  const { quote: apiQuote } = useMyQuote(orderId);
   const repair = layout === "repair";
   const boarding = layout === "boarding";
   const headerKind = repair ? "repair" : boarding ? "boarding" : "walk";
+  const quoted = Boolean(model?.card?.hasQuoted) || justQuoted;
+  const quote = pickQuote(model?.card?.raw?.my_quote, apiQuote);
+
+  useEffect(() => {
+    const onQuoted = (event) => {
+      const id = String(event.detail?.id ?? "");
+      if (!id) return;
+      if (
+        id === String(orderId) ||
+        id === String(model?.card?.id ?? "") ||
+        id === String(model?.code ?? "")
+      ) {
+        setJustQuoted(true);
+      }
+    };
+    window.addEventListener(QUOTE_SUBMITTED_EVENT, onQuoted);
+    return () => window.removeEventListener(QUOTE_SUBMITTED_EVENT, onQuoted);
+  }, [orderId, model?.card?.id, model?.code]);
 
   if (!model) {
     return <p className="px-4 py-8 text-sm text-[#797979]">找不到這張訂單。</p>;
@@ -103,11 +131,19 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
           >
             <div className="space-y-0">
               <div className="divide-y divide-[#eef0f3]">
-                {model.rows.map((row) => (
-                  <div key={row.label} className="py-3 first:pt-0">
-                    <InfoRow icon={row.icon} label={row.label} value={row.value} />
-                  </div>
-                ))}
+                {repair && quoted ? (
+                  <QuotedRepairRows
+                    quote={quote}
+                    budgetLabel={model.card?.budgetLabel}
+                    rows={model.rows}
+                  />
+                ) : (
+                  model.rows.map((row) => (
+                    <div key={row.label} className="py-3 first:pt-0">
+                      <InfoRow icon={row.icon} label={row.label} value={row.value} />
+                    </div>
+                  ))
+                )}
               </div>
               {(model.photos?.length ?? 0) > 0 || (model.photoCount ?? 0) > 0 ? (
                 <div className="border-t border-[#eef0f3] pt-3">
@@ -133,16 +169,25 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
 
       <div>
         {repair ? (
-          <button
-            type="button"
-            className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
-            onClick={() => openQuote(model.card)}
-          >
-            確認接單
-            <i className="f7-icons size-4" aria-hidden>
-              chevron_right
-            </i>
-          </button>
+          quoted ? (
+            <span
+              className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-[#e8ecef] px-4 text-title font-medium text-muted pointer-events-none"
+              aria-disabled="true"
+            >
+              已報價
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              onClick={() => openQuote(model.card)}
+            >
+              確認接單
+              <i className="f7-icons size-4" aria-hidden>
+                chevron_right
+              </i>
+            </button>
+          )
         ) : (
           <button
             type="button"
@@ -177,5 +222,53 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
         />
       ) : null}
     </div>
+  );
+}
+
+
+function QuotedRepairRows({ quote, budgetLabel, rows }) {
+  const quoteMain = quotePriceLabel(quote);
+  const quoteBudget = budgetLabel ? `客人預算 ${budgetLabel}` : "";
+  const suggestedVisit = quoteSuggestedVisit(quote);
+  const message = quoteCustomerMessage(quote);
+  const rest = (rows ?? []).filter((row) => row.label !== "客人預算");
+
+  return (
+    <>
+      <div className="py-3 first:pt-0">
+        <div className="flex gap-3">
+          <img
+            src={iconSrc["budget"]}
+            alt=""
+            aria-hidden
+            className="mt-1 size-4 shrink-0 object-contain"
+          />
+          <div className="min-w-0">
+            <p className="text-[14px] font-bold text-[#4d5257]">你的報價</p>
+            <p className="text-[14px] leading-6">
+              <span className="font-bold text-[#0091b2]">{quoteMain}</span>
+              {quoteBudget ? (
+                <span className="text-[#797979]">{" "}· {quoteBudget}</span>
+              ) : null}
+            </p>
+          </div>
+        </div>
+      </div>
+      {suggestedVisit ? (
+        <div className="py-3">
+          <InfoRow icon="clock" label="建議上門時間" value={suggestedVisit} />
+        </div>
+      ) : null}
+      {message ? (
+        <div className="py-3">
+          <InfoRow icon="plus" label="給客人的留言" value={message} />
+        </div>
+      ) : null}
+      {rest.map((row) => (
+        <div key={row.label} className="py-3">
+          <InfoRow icon={row.icon} label={row.label} value={row.value} />
+        </div>
+      ))}
+    </>
   );
 }

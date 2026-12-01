@@ -1,13 +1,11 @@
-import { Screen } from "@/components/Screen";
-import OrderMap from "@/pages/orders/OrderMap";
 import { frame } from "@/library/frame";
+import { StaticOrderMap } from "@/components/StaticOrderId";
 
 export const metadata = { title: "地圖" };
 
-export const dynamicParams = true;
-
+/** App 靜態打包用；真實 id 仍由網址讀取。 */
 export function generateStaticParams() {
-  return [];
+  return [{ id: "_" }];
 }
 
 export default function Page({ params }) {
@@ -16,9 +14,5 @@ export default function Page({ params }) {
 
 async function Body({ params }) {
   const { id } = await params;
-  return (
-    <Screen title="地圖" backHref={`/order-details/${id}?back=${encodeURIComponent("/orders")}`}>
-      <OrderMap id={id} />
-    </Screen>
-  );
+  return <StaticOrderMap paramId={id} />;
 }

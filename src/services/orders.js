@@ -1,5 +1,5 @@
 import { repairJob } from "@/services/mock/repair";
-import { money } from "@/services/functionService";
+import { money, formatVisitSchedule } from "@/services/functionService";
 
 /* ── review ── */
 
@@ -483,11 +483,39 @@ export function mapMyOrder(o, tab = "today") {
   };
 }
 
-/** 自己的報價（retrieve_third_party_quotes）→ 「你的報價」文字 */
+/** 自己的報價（retrieve_third_party_quotes / my_quote）→ 「你的報價」文字 */
 export function quotePriceLabel(q) {
   if (!q) return "—";
   if (Number(q.price_type) === 2) return `${money(q.price_min)} - ${money(q.price_max)}`;
   return q.price != null ? money(q.price) : "—";
+}
+
+export function quoteHasPrice(q) {
+  if (!q || typeof q !== "object") return false;
+  if (Number(q.price_type) === 2) return (q.price_min != null && q.price_min !== "") || (q.price_max != null && q.price_max !== "");
+  return q.price != null && q.price !== "";
+}
+
+/** Prefer a quote object that actually has a price (pool my_quote, then API). */
+export function pickQuote(...candidates) {
+  const list = candidates.filter((q) => q && typeof q === "object" && !Array.isArray(q));
+  return list.find(quoteHasPrice) ?? list[0] ?? null;
+}
+
+function hhmm(value) {
+  const s = String(value ?? "").trim();
+  return /^\d{2}:\d{2}/.test(s) ? s.slice(0, 5) : s;
+}
+
+/** Suggested visit time from a stored quote, or "" if following the guest's time. */
+export function quoteSuggestedVisit(q) {
+  if (!q || Number(q.visit_time_type) !== 2) return "";
+  const date = String(q.visit_date ?? "").trim().replaceAll("-", "/");
+  return formatVisitSchedule(date, hhmm(q.visit_time_from), hhmm(q.visit_time_to));
+}
+
+export function quoteCustomerMessage(q) {
+  return text(q?.message ?? q?.note ?? q?.remark);
 }
 
 /** 報告（retrieve_third_party_order_reports）→ 寄宿每日日誌（用 created_at 自己分日） */
