@@ -1,11 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { FilterDropdown } from "@/components/orders/FilterDropdown";
-import { DONE_SERVICE_FILTERS, formatDoneMonthLabel } from "@/services/orders";
+import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
+import {
+  SERVICE_CATALOG_ALL_ONLY,
+  serviceCatalogFromGlobal,
+} from "@/library/serviceSkills";
+import { formatDoneMonthLabel } from "@/services/orders";
 
 export function CompletedOrderFilters({ month, monthOptions, serviceId, onMonthChange, onServiceChange }) {
   const [openFilter, setOpenFilter] = useState(null);
+  const { global, ready } = useThirdPartyGlobal();
 
   const monthSelectOptions = useMemo(
     () => monthOptions.map((m) => ({ id: m, label: formatDoneMonthLabel(m) })),
@@ -13,9 +19,14 @@ export function CompletedOrderFilters({ month, monthOptions, serviceId, onMonthC
   );
 
   const serviceSelectOptions = useMemo(
-    () => DONE_SERVICE_FILTERS.map((item) => ({ id: item.id, label: item.label })),
-    [],
+    () => (ready && global ? serviceCatalogFromGlobal(global) : SERVICE_CATALOG_ALL_ONLY),
+    [global, ready],
   );
+
+  useEffect(() => {
+    if (serviceSelectOptions.some((item) => item.id === serviceId)) return;
+    onServiceChange("all");
+  }, [serviceId, serviceSelectOptions, onServiceChange]);
 
   return (
     <div className="grid grid-cols-2 gap-3">

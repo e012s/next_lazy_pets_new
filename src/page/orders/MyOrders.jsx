@@ -12,7 +12,9 @@ import { CompletedOrderFilters } from "@/components/orders/CompletedOrderFilters
 import { ReviewStarRow } from "@/components/orders/ReviewStars";
 import { resolveListReview, filterCompletedOrders, DONE_MONTH_FILTER_OPTIONS } from "@/services/orders";
 import { MY_ORDER_TABS, useMyOrdersTab } from "@/context/MyOrdersTabContext";
+import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
 import { useMyOrders, useOrderServiceLive } from "@/hooks/useOrders";
+import { skillIdFromGlobal } from "@/library/serviceSkills";
 
 const tabs = MY_ORDER_TABS;
 const badgeClass = {
@@ -21,15 +23,6 @@ const badgeClass = {
   muted: "bg-[#eef0f2] text-[#797979]",
   ok: "bg-[#e7f6ee] text-[#1f8a4d]",
 };
-const doneBadgeCompleted =
-  "inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-[#c6ccd2] bg-white px-[10px] text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#797979]";
-const doneBadgeEnded =
-  "inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full bg-[#eef0f2] px-3 text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#797979]";
-const outlineBtn =
-  "inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-const doneTeal = "text-[#0091b2]";
-const doneOutlineBtn =
-  "inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 function KindIcon({ kind, iconKey }) {
   const repair = kind === "repair";
   const key =
@@ -128,8 +121,15 @@ export function MyOrdersTabs() {
 export default function MyOrders() {
   const { tab, setTab, doneMonth, setDoneMonth, doneServiceFilter, setDoneServiceFilter } =
     useMyOrdersTab();
+  const { global } = useThirdPartyGlobal();
   const { apply: applyService, start: startService } = useOrderServiceLive();
-  const { orders, loading, loaded, error, hasMore, loadMore } = useMyOrders(tab);
+  const doneServiceApi =
+    tab === "done" && doneServiceFilter !== "all"
+      ? skillIdFromGlobal(global, doneServiceFilter)
+      : undefined;
+  const { orders, loading, loaded, error, hasMore, loadMore } = useMyOrders(tab, {
+    service: doneServiceApi,
+  });
   const [actionError, setActionError] = useState("");
   const [starting, setStarting] = useState("");
 
@@ -154,12 +154,9 @@ export default function MyOrders() {
     const base =
       tab !== "done"
         ? orders.filter((item) => item.tab === tab)
-        : filterCompletedOrders(orders, {
-            month: activeDoneMonth,
-            serviceId: doneServiceFilter,
-          });
+        : filterCompletedOrders(orders, { month: activeDoneMonth });
     return base.map((item) => applyService(item));
-  }, [orders, tab, activeDoneMonth, doneServiceFilter, applyService]);
+  }, [orders, tab, activeDoneMonth, applyService]);
   return (
     <div className="flex flex-col gap-5 px-[15px] pt-5 pb-[30px]">
       <RegisteredData afterRegistered="即可查看訂單。">
@@ -190,8 +187,8 @@ export default function MyOrders() {
           const badgeCls = !isDone
             ? `inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full px-3 text-[12px] font-medium leading-5 tracking-[0.3px] ${badgeClass[order.badgeTone] ?? badgeClass.muted}`
             : compactDone
-              ? doneBadgeEnded
-              : doneBadgeCompleted;
+              ? "inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-full bg-[#eef0f2] px-3 text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#797979]"
+              : "inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-[#c6ccd2] bg-white px-[10px] text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#797979]";
 
           return (<article key={order.id} className="flex w-full flex-col gap-[6px] rounded-[8px] border border-[#c6ccd2] bg-white p-5">
           <div className={`flex w-full items-start gap-[14px]${compactDone ? "" : " pb-[6px]"}`}>
@@ -215,7 +212,7 @@ export default function MyOrders() {
           <>
             <Section icon="budget" label={payLabel}>
               <p className="flex min-h-[29px] flex-wrap items-baseline">
-                <span className={`text-[20px] font-bold leading-[29px] ${isDone ? doneTeal : "text-[#0091b2]"}`}>{payMain}</span>
+                <span className={`text-[20px] font-bold leading-[29px] ${isDone ? "text-[#0091b2]" : "text-[#0091b2]"}`}>{payMain}</span>
                 {payNote ? (
                   <span className="text-[14px] font-normal leading-[21px] text-[#797979]">{"\u3000·\u3000"}{payNote}</span>
                 ) : null}
@@ -249,7 +246,7 @@ export default function MyOrders() {
               <button
                 type="button"
                 onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
-                className={outlineBtn}
+                className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 查看訂單詳情
               </button>
@@ -257,7 +254,7 @@ export default function MyOrders() {
               <button
                 type="button"
                 onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
-                className={doneOutlineBtn}
+                className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 查看訂單詳情及報告
               </button>
@@ -266,14 +263,14 @@ export default function MyOrders() {
                 <ContactGuestLink
                   orderId={order.id}
                   phoneNumber={order.contactPhone}
-                  className={outlineBtn}
+                  className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 />
                 {order.kind === "boarding" ? (
-                  <button type="button" onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))} className={outlineBtn}>
+                  <button type="button" onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))} className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                     更新日誌
                   </button>
                 ) : order.status === "in_progress" ? (
-                  <button type="button" onClick={() => navigate(orderReportPath(order.id))} className={outlineBtn}>
+                  <button type="button" onClick={() => navigate(orderReportPath(order.id))} className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                     提交報告
                   </button>
                 ) : (
@@ -282,7 +279,7 @@ export default function MyOrders() {
                     onClick={() => start(order.id)}
                     disabled={starting === order.id}
                     aria-busy={starting === order.id}
-                    className={outlineBtn}
+                    className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     開始服務
                   </button>

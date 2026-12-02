@@ -1,45 +1,27 @@
 "use client";
 
-import { useMemo } from "react";
-import { FreeMode, Pagination } from "swiper/modules";
+import { useEffect, useMemo } from "react";
+import { FreeMode } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
+import {
+  SERVICE_CATALOG_ALL_ONLY,
+  serviceCatalogFromGlobal,
+} from "@/library/serviceSkills";
 
 import "swiper/css";
-
-const ALL_CHIP = { id: "all", label: "全部服務" };
-
-const FALLBACK_ITEMS = [
-  ALL_CHIP,
-  { id: "repair", label: "維修安裝服務" },
-  { id: "pet", label: "寵物服務" },
-];
-
-function skillTabId(skillId) {
-  const n = Number(skillId);
-  if (n === 1) return "repair";
-  if (n === 2) return "pet";
-  return String(skillId);
-}
-
-function chipsFromGlobal(global) {
-  const skills = Array.isArray(global?.skills) ? global.skills : [];
-  if (!skills.length) return FALLBACK_ITEMS;
-  return [
-    ALL_CHIP,
-    ...skills.map((skill) => ({
-      id: skillTabId(skill.id),
-      label: String(skill.name ?? "").trim() || `服務 ${skill.id}`,
-    })),
-  ];
-}
 
 export function ServiceChips({ current, onSelect }) {
   const { global, ready } = useThirdPartyGlobal();
   const items = useMemo(
-    () => (ready && global ? chipsFromGlobal(global) : FALLBACK_ITEMS),
+    () => (ready && global ? serviceCatalogFromGlobal(global) : SERVICE_CATALOG_ALL_ONLY),
     [global, ready],
   );
+
+  useEffect(() => {
+    if (items.some((item) => item.id === current)) return;
+    onSelect("all");
+  }, [current, items, onSelect]);
 
   return (
     <div className="mt-4" role="tablist" aria-label="服務類型">

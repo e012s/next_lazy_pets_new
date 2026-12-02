@@ -27,7 +27,15 @@ import {
 const FRESH_MS = 10_000;
 const NOT_FOUND = "找不到這張訂單。";
 
-const emptyTab = () => ({ ids: [], page: 0, lastPage: 1, loading: false, error: "", loadedAt: 0 });
+const emptyTab = () => ({
+  ids: [],
+  page: 0,
+  lastPage: 1,
+  loading: false,
+  error: "",
+  loadedAt: 0,
+  loadedServiceKey: null,
+});
 const initialState = () => ({
   byId: {},
   pool: {},
@@ -87,13 +95,20 @@ export function resetOrdersCache() {
 
 /* ── 我的訂單（retrieve_third_party_my_orders） ── */
 
-export function loadMyOrders(tab, { more = false } = {}) {
-  return once(`my:${tab}`, async () => {
+function myOrdersServiceKey(service) {
+  return service != null ? String(service) : "all";
+}
+
+export function loadMyOrders(tab, { more = false, service } = {}) {
+  const serviceKey = myOrdersServiceKey(service);
+  return once(`my:${tab}:${serviceKey}`, async () => {
     const cur = state.tabs[tab];
     if (more && cur.page >= cur.lastPage) return;
     const page = more ? cur.page + 1 : 1;
     patchTab(tab, { loading: true, error: "" });
-    const res = await retrieve_third_party_my_orders({ tab: MY_ORDER_TAB_NO[tab], page });
+    const payload = { tab: MY_ORDER_TAB_NO[tab], page };
+    if (service != null) payload.service = service;
+    const res = await retrieve_third_party_my_orders(payload);
     if (res?.status !== true) {
       patchTab(tab, { loading: false, loadedAt: Date.now(), error: res?.message || "載入訂單失敗" });
       return;
@@ -118,19 +133,26 @@ export function loadMyOrders(tab, { more = false } = {}) {
           loading: false,
           error: "",
           loadedAt: Date.now(),
+          loadedServiceKey: serviceKey,
         },
       },
     });
   });
 }
 
-export function useMyOrders(tab) {
+export function useMyOrders(tab, { service } = {}) {
+  const serviceKey = myOrdersServiceKey(service);
   const snap = useOrdersState();
   useEffect(() => {
     const cur = state.tabs[tab];
-    if (!cur.loading && Date.now() - cur.loadedAt > FRESH_MS) loadMyOrders(tab);
-  }, [tab]);
+    const serviceChanged = cur.loadedServiceKey !== serviceKey;
+    const stale = Date.now() - cur.loadedAt > FRESH_MS;
+    if (serviceChanged || (!cur.loading && stale)) {
+      loadMyOrders(tab, { service: service ?? undefined });
+    }
+  }, [tab, serviceKey, service]);
   const current = snap.tabs[tab];
+  const apiService = service ?? undefined;
   return {
     orders: current.ids.map((id) => snap.byId[id]).filter((order) => order && order.tab === tab),
     counts: snap.counts,
@@ -138,7 +160,7 @@ export function useMyOrders(tab) {
     loaded: current.loadedAt > 0,
     error: current.error,
     hasMore: current.page < current.lastPage,
-    loadMore: () => loadMyOrders(tab, { more: true }),
+    loadMore: () => loadMyOrders(tab, { more: true, service: apiService }),
   };
 }
 

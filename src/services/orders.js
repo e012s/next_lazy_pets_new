@@ -149,12 +149,6 @@ export function orderServiceFilterKey(order) {
   return order.kind === "repair" ? "repair" : "pet";
 }
 
-export const DONE_SERVICE_FILTERS = [
-  { id: "all", label: "全部服務" },
-  { id: "pet", label: "寵物" },
-  { id: "repair", label: "維修" },
-];
-
 /** @param {{ serviceMonth?: number; schedule?: string; headerSchedule?: string; startDate?: string }} order */
 export function getServiceMonth(order) {
   if (order.serviceMonth != null) return order.serviceMonth;
@@ -313,7 +307,7 @@ function formatPetPay(group) {
   return { payMain, payNote };
 }
 
-/** Map workspace `order_groups[]` entry → `TaskCard` task shape. */
+/** Map workspace `order_groups[]` entry → `FindTaskCard` pet `task` shape. */
 export function mapPetOrderGroupToTask(group) {
   const kind = inferPetKind(group);
   const title =
@@ -348,7 +342,7 @@ function repairBadge(group) {
   return "待接單";
 }
 
-/** Map workspace `order_groups[]` entry → `RepairJobCard` job shape. */
+/** Map workspace `order_groups[]` entry → `FindTaskCard` repair `job` shape. */
 export function mapRepairOrderGroupToJob(group) {
   const title =
     text(group.group_title) ||

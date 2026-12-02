@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { PageLoading } from "@/components/Loading";
 import { usePathname } from "next/navigation";
 import { BalanceBar } from "@/components/BalanceBar";
-import { RepairJobCard } from "@/components/RepairJobCard";
+import { FindTaskCard } from "@/components/findTasks/FindTaskCard";
 import { ServiceChips } from "@/components/ServiceChips";
 import { ServiceGatePrompt } from "@/components/ServiceGatePrompt";
 import { ShellNotice } from "@/components/ShellNotice";
-import { TaskCard } from "@/components/TaskCard";
 import { RegisteredData } from "@/components/RegisteredData";
 import { QUOTE_SUBMITTED_EVENT } from "@/components/repair/RepairQuoteBottomSheet";
 import { rememberPoolGroups } from "@/hooks/useOrders";
@@ -18,6 +17,8 @@ import {
   mapPetOrderGroupToTask,
   mapRepairOrderGroupToJob,
 } from "@/services/orders";
+import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
+import { serviceTabIdsFromGlobal, skillIdFromGlobal } from "@/library/serviceSkills";
 
 const petNotice = "寵物任務為固定價，接單不扣儲值金，先到先得";
 
@@ -63,6 +64,7 @@ function nextPoolFromResponse(res, mapItem, append, prev) {
 
 export default function FindTasks({ initialTab = "all" }) {
   const pathname = usePathname();
+  const { global } = useThirdPartyGlobal();
   const [tab, setTab] = useState(initialTab);
   const [repairPool, setRepairPool] = useState(emptyPool);
   const [petPool, setPetPool] = useState(emptyPool);
@@ -77,62 +79,49 @@ export default function FindTasks({ initialTab = "all" }) {
     setTab(initialTab);
   }
 
-  const showRepair = tab === "all" || tab === "repair";
-  const showPet = tab === "all" || tab === "pet";
+  const enabledTabs = useMemo(() => serviceTabIdsFromGlobal(global), [global]);
+  const showRepair =
+    tab === "repair" || (tab === "all" && enabledTabs.includes("repair"));
+  const showPet = tab === "pet" || (tab === "all" && enabledTabs.includes("pet"));
 
-  const loadRepair = useCallback(async (page, { append = false } = {}) => {
-    if (repairFetchLock.current) return;
-    repairFetchLock.current = true;
-    setRepairPool((prev) => ({ ...prev, loading: true, error: append ? prev.error : "" }));
-    try {
-      const res = await retrieve_third_party_new_orders({ service: 1, page });
-      if (res?.status === true) rememberPoolGroups(res.data?.order_groups); // 訂單詳情頁用
-      setRepairPool((prev) =>
-        nextPoolFromResponse(res, mapRepairOrderGroupToJob, append, { ...prev, page }),
-      );
-    } finally {
-      repairFetchLock.current = false;
-    }
-  }, []);
+  const loadPool = useCallback(
+    async (kind, page, { append = false } = {}) => {
+      const isRepair = kind === "repair";
+      const lock = isRepair ? repairFetchLock : petFetchLock;
+      const setPool = isRepair ? setRepairPool : setPetPool;
+      const mapItem = isRepair ? mapRepairOrderGroupToJob : mapPetOrderGroupToTask;
+      const service = skillIdFromGlobal(global, kind);
+      if (lock.current || service == null) return;
+      lock.current = true;
+      setPool((prev) => ({ ...prev, loading: true, error: append ? prev.error : "" }));
+      try {
+        const res = await retrieve_third_party_new_orders({ service, page });
+        if (res?.status === true) rememberPoolGroups(res.data?.order_groups);
+        setPool((prev) => nextPoolFromResponse(res, mapItem, append, { ...prev, page }));
+      } finally {
+        lock.current = false;
+      }
+    },
+    [global],
+  );
 
-  const loadPet = useCallback(async (page, { append = false } = {}) => {
-    if (petFetchLock.current) return;
-    petFetchLock.current = true;
-    setPetPool((prev) => ({ ...prev, loading: true, error: append ? prev.error : "" }));
-    try {
-      const res = await retrieve_third_party_new_orders({ service: 2, page });
-      if (res?.status === true) rememberPoolGroups(res.data?.order_groups); // 訂單詳情頁用
-      setPetPool((prev) =>
-        nextPoolFromResponse(res, mapPetOrderGroupToTask, append, { ...prev, page }),
-      );
-    } finally {
-      petFetchLock.current = false;
-    }
-  }, []);
-
-  const loadMoreRepair = useCallback(() => {
-    if (
-      repairFetchLock.current ||
-      repairPool.loading ||
-      !repairPool.serviceOpen ||
-      repairPool.page >= repairPool.lastPage
-    ) {
-      return;
-    }
-    loadRepair(repairPool.page + 1, { append: true });
-  }, [loadRepair, repairPool]);
-
-  const loadMorePet = useCallback(() => {
-    if (
-      petFetchLock.current ||
-      petPool.loading ||
-      !petPool.serviceOpen ||
-      petPool.page >= petPool.lastPage
-    ) {
-      return;
-    }
-    loadPet(petPool.page + 1, { append: true });
-  }, [loadPet, petPool]);
+  const loadMore = useCallback(
+    (kind) => {
+      const isRepair = kind === "repair";
+      const pool = isRepair ? repairPool : petPool;
+      const lock = isRepair ? repairFetchLock : petFetchLock;
+      if (
+        lock.current ||
+        pool.loading ||
+        !pool.serviceOpen ||
+        pool.page >= pool.lastPage
+      ) {
+        return;
+      }
+      loadPool(kind, pool.page + 1, { append: true });
+    },
+    [loadPool, repairPool, petPool],
+  );
 
   /* Clear both pools when the tab changes (during render), then fetch in the effect. */
   const [poolTab, setPoolTab] = useState(tab);
@@ -143,9 +132,13 @@ export default function FindTasks({ initialTab = "all" }) {
   }
 
   useEffect(() => {
-    if (showRepair) loadRepair(1);
-    if (showPet) loadPet(1);
-  }, [tab, showRepair, showPet, loadRepair, loadPet]);
+    if ((tab === "all" || tab === "repair") && skillIdFromGlobal(global, "repair") != null) {
+      loadPool("repair", 1);
+    }
+    if ((tab === "all" || tab === "pet") && skillIdFromGlobal(global, "pet") != null) {
+      loadPool("pet", 1);
+    }
+  }, [tab, loadPool, global]);
 
   /* A live quote was submitted → show that card as 已報價 without refetching. */
   useEffect(() => {
@@ -204,7 +197,7 @@ export default function FindTasks({ initialTab = "all" }) {
                 </p>
               ) : (
                 repairPool.items.map((job) => (
-                  <RepairJobCard key={job.id || job.orderGroupId} job={job} />
+                  <FindTaskCard key={job.id || job.orderGroupId} mode="repair" job={job} />
                 ))
               )}
               <InfiniteScrollSentinel
@@ -214,7 +207,7 @@ export default function FindTasks({ initialTab = "all" }) {
                   !repairPool.error
                 }
                 loading={repairPool.loading && repairPool.items.length > 0}
-                onLoadMore={loadMoreRepair}
+                onLoadMore={() => loadMore("repair")}
               />
             </>
           ) : null}
@@ -239,10 +232,11 @@ export default function FindTasks({ initialTab = "all" }) {
                 </p>
               ) : (
                 petPool.items.map((task) => (
-                  <TaskCard
+                  <FindTaskCard
                     key={task.id || task.orderGroupId}
+                    mode="pet"
                     task={task}
-                    onAccepted={() => loadPet(1)}
+                    onAccepted={() => loadPool("pet", 1)}
                   />
                 ))
               )}
@@ -251,7 +245,7 @@ export default function FindTasks({ initialTab = "all" }) {
                   petHasMore && petPool.items.length > 0 && !petPool.error
                 }
                 loading={petPool.loading && petPool.items.length > 0}
-                onLoadMore={loadMorePet}
+                onLoadMore={() => loadMore("pet")}
               />
             </>
           ) : null}

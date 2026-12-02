@@ -137,7 +137,6 @@ function HistoryRowIcon({ icon }) {
 }
 
 function EarningsTab({ onOpenHistory }) {
-  /* Wallet API only (retrieve_third_party_wallet), shared with the other tabs. */
   const { data, loading, error, fetchedAt } = useWallet();
   const records = data?.records ?? [];
   const stats = walletPeriodStats(records, fetchedAt);
@@ -189,7 +188,7 @@ function EarningsTab({ onOpenHistory }) {
                       className="size-12 shrink-0 object-contain"
                     />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-[#4d5257]">
+                      <span className="block truncate text-sm font-bold text-[#4d5257] text-wrap break-words">
                         {walletRecordTitle(record)}
                       </span>
                       <span className="mt-0.5 block text-[12px] text-[#797979]">
