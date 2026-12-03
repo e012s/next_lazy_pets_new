@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/context/SessionContext";
-import { FullPageLoadingGate } from "@/components/FullPageLoadingGate";
+import { FullPageLoadingGate } from "@/components/Loading";
 
 /**
  * Client-side auth guard for (main) routes.

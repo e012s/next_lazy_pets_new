@@ -6,7 +6,7 @@ import { clearAuthStorage } from "@/library/preferences";
 import { loadSession, primeSessionCache } from "@/context/SessionContext";
 import { navigate } from "@/library/navigation";
 import { AuthToast } from "@/components/AuthToast";
-import { FullPageLoadingGate } from "@/components/FullPageLoadingGate";
+import { FullPageLoadingGate } from "@/components/Loading";
 import { ensureMinLoadingMs } from "@/hooks/useUi";
 import { localPhoneDigits, thirdPartyLoginForm } from "@/services/functionService";
 

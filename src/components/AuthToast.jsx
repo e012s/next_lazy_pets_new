@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { consumeAuthFlash } from "@/context/SessionContext";
 
 /**
  * Centered auth feedback (login / verification). HttpOnly-safe — message only.
@@ -35,5 +36,24 @@ export function AuthToast({
     >
       {message}
     </button>
+  );
+}
+
+/** Brief post-login API message on `(main)` routes. */
+export function AuthFlashToast() {
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    const flash = consumeAuthFlash();
+    if (flash) setMessage(flash);
+  }, []);
+
+  return (
+    <AuthToast
+      message={message}
+      onDismiss={() => setMessage("")}
+      variant="light"
+      duration={1400}
+    />
   );
 }

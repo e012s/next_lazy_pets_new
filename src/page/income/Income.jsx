@@ -8,6 +8,7 @@ import { downloadAppFile } from "@/library/downloadAppFile";
 import { navigate } from "@/library/navigation";
 import { money } from "@/services/functionService";
 import { RegisteredData } from "@/components/RegisteredData";
+import { ShellNotice } from "@/components/ShellNotice";
 import { completedCardClass } from "@/components/orders/CompletedDetailSections";
 import {
   INCOME_STATEMENT_SAMPLE_PDF,
@@ -36,12 +37,7 @@ import {
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { WalletEmpty, WalletError, WalletLoading, WalletRecordAmount } from "@/pages/wallet/WalletStatus";
 
-/** Rows shown in 本月明細 like the design (latest wallet records). */
 const EARNINGS_ROW_LIMIT = 3;
-const donePillClass =
-  "mt-1 inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-[#c6ccd2] bg-white px-[10px] text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#797979]";
-const pendingPillClass =
-  "mt-1 inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full bg-[#ffdcdb] px-[10px] text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#d95959]";
 
 function incomeTabFromPath(pathname) {
   const segment = pathname.split("/").filter(Boolean).at(-1);
@@ -60,20 +56,6 @@ function incomeTabPath(tab, filter) {
     return `/income/history?${params.toString()}`;
   }
   return "/income";
-}
-
-function InfoBanner({ children }) {
-  return (
-    <p className="flex gap-2 rounded-xl bg-brand-soft px-3.5 py-3 text-[13px] leading-5 text-brand">
-      <img
-        src={iconSrc["info"]}
-        alt=""
-        aria-hidden
-        className="mt-0.5 size-4 shrink-0 object-contain"
-      />
-      <span>{children}</span>
-    </p>
-  );
 }
 
 function TextLink({ children, onClick }) {
@@ -161,7 +143,7 @@ function EarningsTab({ onOpenHistory }) {
           </div>
         </div>
       </section>
-      <InfoBanner>{incomeSummary.notice}</InfoBanner>
+      <ShellNotice className="rounded-xl">{incomeSummary.notice}</ShellNotice>
       <section className={`${completedCardClass} p-5`}>
         <h2 className="text-[15px] font-bold text-[#4d5257]">{walletMonthLabel(records) || "本月"}明細</h2>
         <p className="mt-1 text-[12px] text-[#797979]">點擊開啟訂單詳情及報告</p>
@@ -197,7 +179,13 @@ function EarningsTab({ onOpenHistory }) {
                     </span>
                     <span className="flex shrink-0 flex-col items-end text-right">
                       <WalletRecordAmount row={record} />
-                      <span className={pending ? pendingPillClass : donePillClass}>
+                      <span
+                        className={
+                          pending
+                            ? "mt-1 inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full bg-[#ffdcdb] px-[10px] text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#d95959]"
+                            : "mt-1 inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full border border-[#c6ccd2] bg-white px-[10px] text-[12px] font-medium leading-[17px] tracking-[0.3px] text-[#797979]"
+                        }
+                      >
                         {pending ? "待完成" : "已完成"}
                       </span>
                     </span>
@@ -238,9 +226,9 @@ function WalletTab({ onOpenWalletHistory }) {
           增值
         </button>
       </section>
-      <InfoBanner>
+      <ShellNotice className="rounded-xl">
         維修報價每次 {money(QUOTE_FEE)}，客人檢閱報價後才會扣除。寵物任務接單不扣儲值金。
-      </InfoBanner>
+      </ShellNotice>
       <section className={`${completedCardClass} p-5`}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[15px] font-bold text-[#4d5257]">最近使用</h2>
@@ -410,41 +398,41 @@ function HistoryTab({ filter, onFilterChange }) {
         ) : null}
         {months.length > 0 ? (
           <div className="flex flex-col gap-3">
-          {months.map((month) => (
-            <section key={month.id} className={`${completedCardClass} p-5`}>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-[15px] font-bold text-[#4d5257]">{month.title}</h2>
-                  <p className="mt-1 text-[12px] text-[#797979]">{month.subtitle}</p>
+            {months.map((month) => (
+              <section key={month.id} className={`${completedCardClass} p-5`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-[15px] font-bold text-[#4d5257]">{month.title}</h2>
+                    <p className="mt-1 text-[12px] text-[#797979]">{month.subtitle}</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={statementBusy === month.id}
+                    aria-busy={statementBusy === month.id}
+                    onClick={() => downloadStatement(month.id)}
+                    className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-[13px] font-medium text-[#0091b2] disabled:opacity-50"
+                  >
+                    <img
+                      src={iconSrc["income-download"]}
+                      alt=""
+                      aria-hidden
+                      className="size-4 shrink-0 object-contain"
+                    />
+                    月結單
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  disabled={statementBusy === month.id}
-                  aria-busy={statementBusy === month.id}
-                  onClick={() => downloadStatement(month.id)}
-                  className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-[13px] font-medium text-[#0091b2] disabled:opacity-50"
-                >
-                  <img
-                    src={iconSrc["income-download"]}
-                    alt=""
-                    aria-hidden
-                    className="size-4 shrink-0 object-contain"
-                  />
-                  月結單
-                </button>
-              </div>
-              <ul className="mt-1">
-                {month.rows.map((row, index) => (
-                  <li key={row.id}>
-                    <HistoryRow record={row} />
-                    {index < month.rows.length - 1 ? (
-                      <div className="ml-[52px] border-b border-[#eef1f4]" aria-hidden />
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+                <ul className="mt-1">
+                  {month.rows.map((row, index) => (
+                    <li key={row.id}>
+                      <HistoryRow record={row} />
+                      {index < month.rows.length - 1 ? (
+                        <div className="ml-[52px] border-b border-[#eef1f4]" aria-hidden />
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
           </div>
         ) : null}
         {moreError ? (

@@ -1,4 +1,4 @@
-import { AuthFlashToast } from "@/components/AuthFlashToast";
+import { AuthFlashToast } from "@/components/AuthToast";
 import { AuthGate } from "@/components/AuthGate";
 
 export default function AppLayout({ children }) {

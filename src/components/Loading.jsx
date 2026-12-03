@@ -108,3 +108,14 @@ export function PageLoading({
   }
   return children ?? null;
 }
+
+export function FullPageLoadingGate({
+  active,
+  label = "載入中…",
+  minMs = MIN_LOADING_MS,
+  className,
+}) {
+  const show = useMinimumLoading(active, minMs);
+  if (!show) return null;
+  return <FullPageLoading label={label} className={className} />;
+}

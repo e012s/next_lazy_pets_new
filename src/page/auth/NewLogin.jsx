@@ -6,7 +6,7 @@ import useAuthenticate from "@/actions/Authenticate";
 import { loadSession, primeSessionCache } from "@/context/SessionContext";
 import { navigate } from "@/library/navigation";
 import { ensureMinLoadingMs } from "@/hooks/useUi";
-import { FullPageLoadingGate } from "@/components/FullPageLoadingGate";
+import { FullPageLoadingGate } from "@/components/Loading";
 import NewLoginLoading from "./NewLoginLoading";
 import { thirdPartyLoginForm } from "@/services/functionService";
 

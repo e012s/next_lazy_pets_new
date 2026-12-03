@@ -6,7 +6,7 @@ import useAuthenticate from "@/actions/Authenticate";
 import { navigate } from "@/library/navigation";
 import { useSession } from "@/context/SessionContext";
 import { AuthToast } from "@/components/AuthToast";
-import { FullPageLoadingGate } from "@/components/FullPageLoadingGate";
+import { FullPageLoadingGate } from "@/components/Loading";
 import { useAppPathname, ensureMinLoadingMs } from "@/hooks/useUi";
 import { thirdPartyLoginForm } from "@/services/functionService";
 

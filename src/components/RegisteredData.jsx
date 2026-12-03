@@ -35,7 +35,6 @@ export function RegisterDataPrompt({
   );
 }
 
-/** Renders children when registered; otherwise the prompt (for list / data blocks). */
 export function RegisteredData({
   children,
   afterRegistered = "即可查看。",
