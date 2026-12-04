@@ -14,7 +14,7 @@ export function PhotoBrowserProvider({ children }) {
 
   const close = useCallback(() => {
     setState((current) => ({ ...current, open: false }));
-  }, []);
+  }, []); 
 
   const open = useCallback((sources, index = 0) => {
     const list = sources.filter(Boolean);
