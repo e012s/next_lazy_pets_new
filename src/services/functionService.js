@@ -1,5 +1,3 @@
-import { Capacitor } from "@capacitor/core";
-
 /* ── format ── */
 
 export function money(amount) {
@@ -33,10 +31,6 @@ export function formatVisitSchedule(dateSlash, startHHmm, endHHmm) {
     const day = Number(match[3]);
     const weekday = VISIT_WEEKDAY_ZH[new Date(year, month - 1, day).getDay()];
     return `${match[1]}/${match[2]}/${match[3]} 星期${weekday} · ${startHHmm} – ${endHHmm}`;
-}
-/** Join CSS class strings; skips falsy parts. */
-export function classNames(...parts) {
-    return parts.filter(Boolean).join(" ");
 }
 export function phone(value) {
     return value.replace(/(\d{4})(\d{4})/, "$1 $2");
@@ -142,7 +136,7 @@ export function readAppPathname() {
 /* ── orderRoutes ── */
 
 /** Placeholder segment exported by `generateStaticParams` for Capacitor static builds. */
-export const STATIC_ROUTE_ID = "_";
+const STATIC_ROUTE_ID = "_";
 
 /** Prefer `?id=` over a `_` path param so static-export pages can read the real id. */
 export function routeParamId(searchId, paramId) {
@@ -186,7 +180,7 @@ export function orderReportPath(orderId) {
 /* ── phoneApi ── */
 
 /** Hong Kong workspace API expects `phone` like `85212345678` (no `+`). */
-export const HK_WORKSPACE_DIAL = "852";
+const HK_WORKSPACE_DIAL = "852";
 
 /** Digits only — local HK mobile (8 digits). */
 export function localPhoneDigits(value) {
@@ -197,8 +191,7 @@ export function localPhoneDigits(value) {
   return d.slice(0, 8);
 }
 
-/** Body field for `third_party_login_*` and related workspace endpoints. */
-export function phoneForWorkspaceApi(localDigits) {
+function phoneForWorkspaceApi(localDigits) {
   const local = localPhoneDigits(localDigits);
   if (local.length !== 8) return local;
   return `${HK_WORKSPACE_DIAL}${local}`;
@@ -209,26 +202,7 @@ export function localPhoneFromApi(phone) {
   return localPhoneDigits(phone);
 }
 
-/* ── workspaceDeviceType ── */
-
-export const LOGIN_VERIFY_DEVICE_TYPE = "1";
-
-export function workspacePlatform() {
-  return Capacitor.getPlatform();
-}
-
-export function workspaceDeviceType() {
-  switch (Capacitor.getPlatform()) {
-    case "android":
-      return "1";
-    case "ios":
-      return "2";
-    case "web":
-      return "3";
-    default:
-      return "4";
-  }
-}
+const LOGIN_VERIFY_DEVICE_TYPE = "1";
 
 /* ── thirdPartyLoginForm ── */
 

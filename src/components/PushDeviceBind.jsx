@@ -32,10 +32,11 @@ async function bindTokenToServer(tokenValue) {
   if (loadBoundPushToken() === tokenValue) return true;
 
   const info = await Device.getInfo();
+  const platform = Capacitor.getPlatform();
   const res = await device_token({
     userable_type: USERABLE_TYPE_EXPERT,
     device_token: tokenValue,
-    device_type: Capacitor.getPlatform(),
+    device_type: platform === "ios" ? 2 : platform === "android" ? 1 : 3,
     model: info.model || "unknown",
     is_virtual: info.isVirtual ?? false,
   });

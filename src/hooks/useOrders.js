@@ -329,8 +329,17 @@ export function useMyQuote(orderId) {
   useEffect(() => {
     if (state.quotes) return;
     once("quotes", async () => {
-      const res = await retrieve_third_party_quotes({ page: 1 });
-      setState({ quotes: res?.status === true && Array.isArray(res.data?.quotes) ? res.data.quotes : [] });
+      const all = [];
+      let page = 1;
+      let lastPage = 1;
+      do {
+        const res = await retrieve_third_party_quotes({ page });
+        if (res?.status !== true || !Array.isArray(res.data?.quotes)) break;
+        all.push(...res.data.quotes);
+        lastPage = Number(res.data?.pagination?.last_page) || page;
+        page += 1;
+      } while (page <= lastPage);
+      setState({ quotes: all });
     });
   }, [snap.quotes]);
   return {
