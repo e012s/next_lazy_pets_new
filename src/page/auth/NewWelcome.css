@@ -1,0 +1,121 @@
+.nw-root {
+  background: #f9fafc;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+.nw-track {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  transition: transform 0.35s ease;
+  will-change: transform;
+}
+.nw-track.is-dragging { transition: none; }
+.nw-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  flex-shrink: 0;
+}
+.nw-hero {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.nw-hero img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+}
+.nw-art {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+}
+.nw-art-fit {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+.nw-art-stage {
+  position: absolute;
+  left: 50%;
+  /* top + scale are set in JS; origin is top center so short-screen
+     scaling moves the card up instead of leaving a gap above the header. */
+}
+.nw-copy {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 0 20px;
+  background: #f9fafc;
+}
+.nw-copy h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 34px;
+  color: #4d5257;
+}
+.nw-copy h1 .nw-hl { color: #0091b2; }
+.nw-copy p {
+  margin: 0;
+  width: 100%;
+  font-size: 14px;
+  line-height: 21px;
+  color: #797979;
+}
+.nw-start {
+  margin-top: 8px;
+}
+.nw-skip {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 22px;
+  color: #fff;
+}
+.nw-dots {
+  position: relative;
+  z-index: 1;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 36px;
+  padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  background: #f9fafc;
+}
+.nw-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: #c6ccd2;
+}
+.nw-dot.is-on {
+  width: 22px;
+  background: #0091b2;
+}
+.nw-card {
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 10px 30px rgba(16, 40, 48, 0.12);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nw-track { transition: none; }
+}

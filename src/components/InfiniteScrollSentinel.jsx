@@ -9,7 +9,10 @@ import { useEffect, useRef } from "react";
 export function InfiniteScrollSentinel({ enabled = true, loading = false, onLoadMore }) {
   const sentinelRef = useRef(null);
   const onLoadMoreRef = useRef(onLoadMore);
-  onLoadMoreRef.current = onLoadMore;
+
+  useEffect(() => {
+    onLoadMoreRef.current = onLoadMore;
+  }, [onLoadMore]);
 
   useEffect(() => {
     if (!enabled || loading) return;
@@ -39,7 +42,7 @@ export function InfiniteScrollSentinel({ enabled = true, loading = false, onLoad
       aria-busy={loading}
     >
       {loading ? (
-        <p className="text-body font-normal text-muted">載入中…</p>
+        <div className="size-6 animate-spin rounded-full border-2 border-[#d9d9d9] border-t-transparent" aria-label="loading" />
       ) : (
         <div className="h-px w-full max-w-[1px] opacity-0" aria-hidden />
       )}

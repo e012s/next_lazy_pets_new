@@ -1,28 +1,129 @@
-/* LD01 Loading (Figma 875-13) — used by NewLogin only (appconfig.useNewLogin = true). */
 /* Motion 說明（6 秒時間線） */
-.nl-splash { opacity: 1; transition: opacity 0.3s ease; }
-.nl-splash--out { opacity: 0; pointer-events: none; }
-.nl-splash-ring { animation: nl-breathe 3s ease-in-out infinite; }
-.nl-splash-logo { animation: nl-logo-pop 0.75s ease-out both; }
-.nl-splash-pill { animation: nl-pill-pop 0.4s ease-out 0.5s both; }
-.nl-splash-tagline { animation: nl-tagline-in 0.5s ease-out 0.8s both; }
-.nl-splash-dot { animation: nl-dot 0.9s ease-in-out 1s infinite; }
-.nl-splash-dot:nth-child(2) { animation-delay: 1.15s; }
-.nl-splash-dot:nth-child(3) { animation-delay: 1.3s; }
-.nl-splash-hint { animation: nl-hint-in 0.2s ease-out both; }
-
-@keyframes nl-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
-@keyframes nl-logo-pop {
-  0% { opacity: 0; transform: scale(0.4); }
-  70% { opacity: 1; transform: scale(1.08); }
-  100% { opacity: 1; transform: scale(1); }
+.nl-splash {
+  background-color: #12313f;
+  opacity: 1;
+  transition: opacity 0.3s ease;
 }
-@keyframes nl-pill-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: scale(1); } }
-@keyframes nl-tagline-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes nl-hint-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes nl-dot { 0%, 60%, 100% { transform: translateY(0); } 30% { transform: translateY(-10px); } }
+.nl-splash--out {
+  opacity: 0;
+  pointer-events: none;
+}
+.nl-splash-ring {
+  transform-origin: center center;
+  animation: nl-breathe 3s ease-in-out infinite;
+}
+.nl-splash-ring--mid {
+  animation-delay: 0.15s;
+}
+.nl-splash-ring--inner {
+  animation-delay: 0.3s;
+}
+.nl-splash-logo {
+  animation: nl-logo-pop 0.75s ease-out both;
+}
+.nl-splash-pill {
+  animation: nl-pill-pop 0.4s ease-out 0.5s both;
+}
+.nl-splash-tagline {
+  animation: nl-tagline-in 0.5s ease-out 0.8s both;
+}
+.nl-splash-wordmark {
+  animation: nl-wordmark-in 0.4s ease-out 1s both;
+}
+.nl-splash-dot {
+  animation: nl-dot 0.9s ease-in-out 1s infinite;
+}
+.nl-splash-dot:nth-child(2) {
+  animation-delay: 1.15s;
+}
+.nl-splash-dot:nth-child(3) {
+  animation-delay: 1.3s;
+}
+.nl-splash-hint {
+  animation: nl-hint-in 0.2s ease-out both;
+}
+
+@keyframes nl-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+@keyframes nl-logo-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes nl-pill-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes nl-tagline-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes nl-wordmark-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nl-hint-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes nl-dot {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-10px);
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .nl-splash { transition: none; }
-  .nl-splash-ring, .nl-splash-logo, .nl-splash-pill, .nl-splash-tagline, .nl-splash-dot, .nl-splash-hint { animation: none; }
+  .nl-splash {
+    transition: none;
+  }
+  .nl-splash-ring,
+  .nl-splash-logo,
+  .nl-splash-pill,
+  .nl-splash-tagline,
+  .nl-splash-wordmark,
+  .nl-splash-dot,
+  .nl-splash-hint {
+    animation: none;
+  }
 }

@@ -8,12 +8,13 @@ import { navigate } from "@/library/navigation";
 import { ensureMinLoadingMs } from "@/hooks/useUi";
 import { FullPageLoadingGate } from "@/components/Loading";
 import NewLoginLoading from "./NewLoginLoading";
+import NewWelcome from "./NewWelcome";
+import { loginMethodConfig } from "@/library/loginMethod";
 import { thirdPartyLoginForm } from "@/services/functionService";
 
+const LOGIN_METHOD = loginMethodConfig();
+
 /**
- * New login / register (Figma 875-13「Supplier Auth」). Shown when appconfig.useNewLogin = true.
- * Phone uses the same APIs as the old Login/Verification (send code → verify → loadSession → session.next).
- * Email is UI only for now (see the TODO stubs below).
  */
 
 const IMG = "/images/newlogin";
@@ -120,7 +121,7 @@ function Header({ title, subtitle, onBack }) {
         </button>
       ) : (
         <div className="absolute left-5 top-6 flex items-center gap-2">
-          <img src={`${IMG}/logo-sm.png`} alt="Lazy" className="h-8 w-[76px]" />
+            <img src={`${IMG}/partner-logo.png`} alt="Lazy" className="h-[40px] w-[40px] object-contain" />
           <ExpertPill />
         </div>
       )}
@@ -211,11 +212,8 @@ function Button({ children, variant = "primary", loading = false, disabled, ...p
   );
 }
 
-function MethodToggle({ value, onChange }) {
-  const options = [
-    ["phone", "手提電話"],
-    ["email", "電郵"],
-  ];
+function MethodToggle({ value, onChange, options = LOGIN_METHOD.toggleOptions }) {
+  if (!LOGIN_METHOD.showToggle || options.length <= 1) return null;
   return (
     <div className="flex w-full gap-[10px]" role="tablist">
       {options.map(([key, label]) => (
@@ -565,7 +563,7 @@ function RegisterDone({ name, next }) {
 function NewLoginFlow() {
   const params = useSearchParams();
   const [view, setView] = useState(params.get("mode") === "register" ? "register" : "signin");
-  const [method, setMethod] = useState("phone");
+  const [method, setMethod] = useState(LOGIN_METHOD.defaultMethod);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
@@ -613,9 +611,12 @@ function NewLoginFlow() {
 }
 
 export default function NewLogin() {
+  const [welcome, setWelcome] = useState(true);
+
   return (
-    <div className="min-h-dvh bg-[#f9fafc] text-[#4d5257]">
+    <div className="relative min-h-dvh bg-[#f9fafc] text-[#4d5257]">
       <NewLoginLoading />
+      {welcome ? <NewWelcome onDone={() => setWelcome(false)} /> : null}
       <Suspense fallback={null}>
         <NewLoginFlow />
       </Suspense>

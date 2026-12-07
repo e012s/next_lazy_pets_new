@@ -1,4 +1,8 @@
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 const extraDevOrigins =
   process.env.ALLOWED_DEV_ORIGINS?.split(",")
@@ -24,7 +28,7 @@ const nextConfig: NextConfig = {
   /** Auth proxy and workspace routes require a Node server (`next start`). */
   cacheComponents: false,
   partialPrefetching: false,
-  /** Phone / LAN dev: open http://<your-ip>:4317 — hostname must be allowed or JS never loads. */
+  /** LAN dev: use the host/port printed by `npm run dev`; hostname must be allowed or JS never loads. */
   allowedDevOrigins: [
     "127.0.0.1",
     "localhost",
@@ -33,6 +37,7 @@ const nextConfig: NextConfig = {
     ...extraDevOrigins,
   ],
   turbopack: {
+    root: projectRoot,
     rules: {
       "*.css": {
         loaders: ["@tailwindcss/turbopack"],

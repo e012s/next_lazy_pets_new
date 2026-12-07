@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev --hostname 0.0.0.0 --port 4317",
+    "dev": "next dev",
     "build": "next build",
     "build_cap": "node scripts/build-capacitor-static.mjs",
     "build_cf": "opennextjs-cloudflare build",
@@ -38,6 +38,7 @@
     "@capacitor/assets": "^4.0.0",
     "@capacitor/cli": "^7.6.0",
     "@capacitor/ios": "^7.6.0",
+    "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
@@ -45,6 +46,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "framework7-icons": "^5.0.5",
+    "postcss": "^8.5.34",
     "tailwindcss": "^4",
     "typescript": "^5",
     "wrangler": "^4.164.0"
