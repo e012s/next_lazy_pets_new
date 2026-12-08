@@ -4,12 +4,32 @@ import {
   PET_VISIT_SERVICES_FALLBACK,
   REPAIR_SERVICE_GROUPS_FALLBACK,
 } from "@/services/auth";
-import { phone as formatPhoneDisplay, validateDob } from "@/services/functionService";
+import {
+  phone as formatPhoneDisplay,
+  validateDob,
+} from "@/services/functionService";
 import { apply_third_parties } from "@/actions/Authenticate";
 
-/* ── applyStatus ── */
+/*
+ * apply.js — 專家申請（寵物 service 2 / 維修 service 1）
+ *
+ * 區塊順序（由上到落修改時對照）：
+ *   1. Apply Role        — /apply/role 入口卡片與申請狀態
+ *   2. Apply Submitted   — /apply/submitted 摘要、步驟條、提交後 session
+ *   3. Form Catalog      — retrieve_third_party_skills → 表單選項結構
+ *   4. Form Session      — profile 預填姓名、地區、身份證預覽等
+ *   5. Form Initial State— petFormFromSession / repairFormFromSession / empty*
+ *   6. Skill JSON        — POST multipart 的 skill 字串
+ *   7. Validation Errors — APPLY_ERRORS 文案（表單 error 顯示）
+ *   8. Apply Required    — APPLY_REQUIRED 速查（文件用，邏輯在 validate/submit）
+ *   9. Multipart Helpers — 組 FormData：檔案、基本資料欄位
+ *  10. Form Validation   — validatePet/Repair、assert*
+ *  11. Submit            — submitPet/RepairApplication → apply_third_parties
+ */
 
-/* ── Role chooser + application status per service ── */
+/* ! ----------------------------- */
+/* ! Apply Role — /apply/role 選服務類型、href、申請中/已啟用 */
+/* ! ----------------------------- */
 
 const ROLE_ROUTE = {
   1: {
@@ -124,13 +144,15 @@ export function applyRoleChoicesWithApplication(choices, profile) {
         application?.status === 1
           ? "查看申請進度"
           : application?.status === 2
-            ? "查看已啟用服務"
-            : choice.next,
+          ? "查看已啟用服務"
+          : choice.next,
     };
   });
 }
 
-/* ── Submitted summary + step bars ── */
+/* ! ----------------------------- */
+/* ! Apply Submitted — /apply/submitted 摘要內容與步驟條 */
+/* ! ----------------------------- */
 
 function serviceRowFromList(rows, serviceId) {
   if (!Array.isArray(rows) || rows.length === 0) return null;
@@ -292,7 +314,10 @@ export function buildApplySubmittedStepperSteps(session, serviceId, summary) {
  * 無紀錄／其他（例如 3 停用、重新申請）→ 提交申請。
  */
 export function buildApplyFormStepperSteps(session, serviceId) {
-  const application = serviceApplicationFromProfile(session?.profile, serviceId);
+  const application = serviceApplicationFromProfile(
+    session?.profile,
+    serviceId,
+  );
   if (application?.status === 2) return STEP_ENABLED;
   if (application?.status === 1) return STEP_IN_REVIEW;
   return STEP_PENDING;
@@ -332,9 +357,9 @@ export function primeSessionAfterApply(currentSession, apiResult, serviceId) {
   return next;
 }
 
-/* ── applyForm ── */
-
-/* ── Skills API → form catalog ── */
+/* ! ----------------------------- */
+/* ! Form Catalog — skills API → 維修分組 / 寵物服務區塊與選項 */
+/* ! ----------------------------- */
 
 function skillById(services, skillId) {
   if (!Array.isArray(services)) return null;
@@ -412,35 +437,29 @@ export function petApplyCatalogFromSkills(services) {
           })),
         });
 
-  const boardingGroup =
-    findGroup(groups, "去你屋") ??
-    ({
-      title: "寵物去你屋",
-      items: [{ content: "寄宿服務", isNeedCert: true }],
-    });
+  const boardingGroup = findGroup(groups, "去你屋") ?? {
+    title: "寵物去你屋",
+    items: [{ content: "寄宿服務", isNeedCert: true }],
+  };
 
-  const sizeGroup =
-    findGroup(groups, "體型") ??
-    ({
-      title: "可接受寵物體型",
-      items: PET_SIZE_FALLBACK.map((content) => ({ content, isNeedCert: false })),
-    });
+  const sizeGroup = findGroup(groups, "體型") ?? {
+    title: "可接受寵物體型",
+    items: PET_SIZE_FALLBACK.map((content) => ({ content, isNeedCert: false })),
+  };
 
-  const capGroup =
-    findGroup(groups, "最多接") ??
-    ({
-      title: "寄宿同時最多接幾多",
-      items: PET_BOARDING_CAP_FALLBACK.map((content) => ({
-        content,
-        isNeedCert: false,
-      })),
-    });
+  const capGroup = findGroup(groups, "最多接") ?? {
+    title: "寄宿同時最多接幾多",
+    items: PET_BOARDING_CAP_FALLBACK.map((content) => ({
+      content,
+      isNeedCert: false,
+    })),
+  };
 
   const visitContents = visitGroup.items.map((item) => item.content);
-  const boardingItem =
-    boardingGroup.items.find((item) => item.content.includes("寄宿")) ??
-    boardingGroup.items[0] ??
-    { content: "寄宿服務", isNeedCert: true };
+  const boardingItem = boardingGroup.items.find((item) =>
+    item.content.includes("寄宿"),
+  ) ??
+    boardingGroup.items[0] ?? { content: "寄宿服務", isNeedCert: true };
 
   return {
     visitGroup,
@@ -455,7 +474,9 @@ export function petApplyCatalogFromSkills(services) {
   };
 }
 
-/* ── Basic fields from the profile session ── */
+/* ! ----------------------------- */
+/* ! Form Session — 從 session.profile 讀基本資料（共用於預填） */
+/* ! ----------------------------- */
 
 function regionLabel(item) {
   if (typeof item === "string") return item.trim();
@@ -514,14 +535,18 @@ function regionsFromProfile(profile, global) {
 /** Name / phone / dob / company / regions / avatars from session profile (API user). */
 export function applyBasicFieldsFromSession(session, global) {
   const profile = session?.profile;
-  const digits = String(session?.phone ?? profile?.phone ?? "").replace(/\D/g, "");
+  const digits = String(session?.phone ?? profile?.phone ?? "").replace(
+    /\D/g,
+    "",
+  );
   const localPhone = digits.length > 8 ? digits.slice(-8) : digits;
 
   return {
     name: profile?.name ?? "",
     phone: localPhone.length === 8 ? formatPhoneDisplay(localPhone) : "",
     dob: formatDateBirthForForm(profile?.date_birth ?? ""),
-    company: profile?.company_name != null ? String(profile.company_name).trim() : "",
+    company:
+      profile?.company_name != null ? String(profile.company_name).trim() : "",
     region: regionsFromProfile(profile, global),
     profilePreview: String(profile?.profile_image ?? "").trim(),
     profileFile: null,
@@ -532,7 +557,9 @@ export function applyBasicFieldsFromSession(session, global) {
   };
 }
 
-/* ── Prefill from an existing application ── */
+/* ! ----------------------------- */
+/* ! Form Initial State — 表單初始值：已申請預填 vs 新申請空技能 */
+/* ! ----------------------------- */
 
 function skillsForService(profile, serviceId) {
   const row = profile?.services?.find(
@@ -550,13 +577,8 @@ const boardingPickupOptions = ["可以提供", "唔提供"];
 export function petFormFromSession(session, catalog, global) {
   const basics = applyBasicFieldsFromSession(session, global);
   const skills = skillsForService(session?.profile, 2);
-  const {
-    visitGroup,
-    boardingGroup,
-    sizeGroup,
-    capGroup,
-    boardingService,
-  } = catalog;
+  const { visitGroup, boardingGroup, sizeGroup, capGroup, boardingService } =
+    catalog;
 
   const visitPool = new Set(visitGroup?.items?.map((i) => i.content) ?? []);
   const boardingPool = new Set(
@@ -566,15 +588,16 @@ export function petFormFromSession(session, catalog, global) {
   const selectedServices = skills
     .map((row) => row?.content)
     .filter(
-      (content) => content && (visitPool.has(content) || boardingPool.has(content)),
+      (content) =>
+        content && (visitPool.has(content) || boardingPool.has(content)),
     );
 
   const sizes = skillsWithTitleHint(skills, "體型")
     .map((row) => row.content)
     .filter(Boolean);
   const boardingCap =
-    skillsWithTitleHint(skills, "最多接").find((row) => row?.content)?.content ??
-    "";
+    skillsWithTitleHint(skills, "最多接").find((row) => row?.content)
+      ?.content ?? "";
 
   return {
     ...basics,
@@ -622,6 +645,9 @@ export function repairFormFromSession(session, serviceGroups, global) {
       { id: 1, name: "", years: "", photoPreview: "", photoFile: null },
     ],
     projectPhotos: [],
+    personalIntro: String(
+      session?.profile?.introduction ?? session?.profile?.remark ?? "",
+    ).trim(),
     agree: false,
     error: "",
     dobError: "",
@@ -632,7 +658,10 @@ export function repairFormFromSession(session, serviceGroups, global) {
 }
 
 export function shouldPrefillExistingApplication(session, serviceId) {
-  const application = serviceApplicationFromProfile(session?.profile, serviceId);
+  const application = serviceApplicationFromProfile(
+    session?.profile,
+    serviceId,
+  );
   return application?.status === 1 || application?.status === 2;
 }
 
@@ -652,9 +681,9 @@ export function emptyRepairFormFromSession(session, serviceGroups, global) {
   return { ...filled, services: [] };
 }
 
-/* ── applyApi ── */
-
-/* ── Skill JSON sent with the application ── */
+/* ! ----------------------------- */
+/* ! Skill JSON — multipart 欄位 skill（與後端約定格式） */
+/* ! ----------------------------- */
 
 function itemLabel(item) {
   return typeof item === "string" ? item : String(item?.content ?? "").trim();
@@ -678,13 +707,8 @@ export function buildRepairSkillJson(serviceGroups, selectedServices) {
 
 export function buildPetSkillJson(catalog, form) {
   const content = [];
-  const {
-    visitGroup,
-    boardingGroup,
-    sizeGroup,
-    capGroup,
-    boardingService,
-  } = catalog;
+  const { visitGroup, boardingGroup, sizeGroup, capGroup, boardingService } =
+    catalog;
   const selected = new Set(form.services ?? []);
 
   for (const label of selected) {
@@ -703,7 +727,10 @@ export function buildPetSkillJson(catalog, form) {
   return JSON.stringify([{ service: 2, content }]);
 }
 
-export function repairSelectionNeedsCertificate(serviceGroups, selectedServices) {
+export function repairSelectionNeedsCertificate(
+  serviceGroups,
+  selectedServices,
+) {
   const picked = new Set(selectedServices);
   for (const group of serviceGroups) {
     for (const raw of group.items ?? []) {
@@ -715,13 +742,9 @@ export function repairSelectionNeedsCertificate(serviceGroups, selectedServices)
   return false;
 }
 
-/* ── Form validation + FormData helpers ── */
-
-/**
- * 申請專家：必填欄位、錯誤文案、表單校驗、multipart 輔助
- * （維護請只改此檔；提交組包見下方 Submit 區）
- */
-// ─── 錯誤文案（與下方校驗一一對應）────────────────────────────
+/* ! ----------------------------- */
+/* ! Validation Error Messages — 校驗失敗時 form.error 文案 */
+/* ! ----------------------------- */
 export const APPLY_ERRORS = {
   name: "請填寫姓名。",
   phone: "請輸入 8 位電話號碼。",
@@ -740,13 +763,12 @@ export const APPLY_ERRORS = {
   boardingLicenseExpiry: "請輸入有效的牌照到期日（YYYY/MM/DD）。",
   repairCert: "所選服務須上載相關證書或牌照。",
   boardingCertUpload: "寄宿服務須上載動物寄養所牌照。",
+  personalIntro: "請填寫個人簡介（30–300 字）。",
 };
 
-/**
- * 必填速查（實際邏輯在 validate* / submit*Application）
- * - form：前端 form 欄位
- * - key：apply_third_parties multipart 欄位名
- */
+/* ! ----------------------------- */
+/* ! Apply Required — 必填速查（form 欄位 ↔ multipart key） */
+/* ! ----------------------------- */
 export const APPLY_REQUIRED = {
   /** 每次提交（寵物／維修） */
   always: ["name", "phone", "agree"],
@@ -766,13 +788,21 @@ export const APPLY_REQUIRED = {
   profileImageWhen: ["shouldSendApplyBasicFields", "isProfileImageRequired"],
   pet: ["region", "services", "sizes"],
   petBoarding: [
-    { form: "boardingCap", when: "boardingSelected", note: "skill capGroup.title" },
+    {
+      form: "boardingCap",
+      when: "boardingSelected",
+      note: "skill capGroup.title",
+    },
     {
       form: ["boardingLicensePreview", "boardingLicenseFile"],
       key: "certificate",
       when: "boardingNeedsCert",
     },
-    { form: "boardingLicenseNo", key: "license_name", when: "boardingNeedsCert" },
+    {
+      form: "boardingLicenseNo",
+      key: "license_name",
+      when: "boardingNeedsCert",
+    },
     { form: "boardingLicenseExpiry", when: "boardingNeedsCert" },
   ],
   repair: ["region", "services"],
@@ -785,7 +815,10 @@ export const APPLY_REQUIRED = {
   submitKeys: ["skill"],
 };
 
-// ─── Session / 上傳輔助 ───────────────────────────────────────
+/* ! ----------------------------- */
+/* ! Multipart Helpers — FormData：何時送基本資料、檔案、地區[] */
+/* ! 頁面填表用 setForm；提交用 new FormData() + append（有值才帶） */
+/* ! ----------------------------- */
 export function shouldSendApplyBasicFields(session) {
   if (session?.profile?.need_basic_info === true) return true;
   const services = session?.profile?.services;
@@ -838,7 +871,11 @@ export function dobToApiDate(dob) {
   return `${m[1]}-${m[2]}-${m[3]}`;
 }
 
-export async function appendProfileImageField(formData, form, { required = false } = {}) {
+export async function appendProfileImageField(
+  formData,
+  form,
+  { required = false } = {},
+) {
   const profile = await fileFromPreview(
     form.profilePreview,
     "profile.jpg",
@@ -852,21 +889,13 @@ export async function appendProfileImageField(formData, form, { required = false
   return false;
 }
 
-// ─── 校驗 ───────────────────────────────────────────────────
+/* ! ----------------------------- */
+/* ! Form Validation — 提交前檢查；失敗 return { ok:false, message } */
+/* ! 由 applyShared submit() 顯示在表單 error（寵物 validatePet / 維修 validateRepair） */
+/* ! ----------------------------- */
+
 function fail(message, extra = {}) {
   return { ok: false, message, ...extra };
-}
-
-function pass() {
-  return { ok: true };
-}
-
-function chain(checks) {
-  for (const run of checks) {
-    const result = run();
-    if (!result.ok) return result;
-  }
-  return pass();
 }
 
 export function firstLicenseWithUpload(licenses) {
@@ -879,91 +908,107 @@ export function firstLicenseWithUpload(licenses) {
 }
 
 function validateApplyBasicSection(session, form) {
-  const sendBasic = shouldSendApplyBasicFields(session);
-  return chain([
-    () =>
-      isProfileImageRequired(session) && !hasProfileImageCandidate(form)
-        ? fail(APPLY_ERRORS.profileImage)
-        : pass(),
-    () =>
-      !String(form?.name ?? "").trim() ? fail(APPLY_ERRORS.name) : pass(),
-    () => {
-      const digits = String(form?.phone ?? "").replace(/\s/g, "");
-      return /^\d{8}$/.test(digits) ? pass() : fail(APPLY_ERRORS.phone);
-    },
-    () => {
-      if (!sendBasic) return pass();
-      const dobCheck = validateDob(form.dob);
-      return dobCheck.ok
-        ? pass()
-        : fail(dobCheck.message, { dobError: dobCheck.message });
-    },
-  ]);
+  if (isProfileImageRequired(session) && !hasProfileImageCandidate(form)) {
+    return fail(APPLY_ERRORS.profileImage);
+  }
+  if (!String(form?.name ?? "").trim()) {
+    return fail(APPLY_ERRORS.name);
+  }
+  const digits = String(form?.phone ?? "").replace(/\s/g, "");
+  if (!/^\d{8}$/.test(digits)) {
+    return fail(APPLY_ERRORS.phone);
+  }
+  if (shouldSendApplyBasicFields(session)) {
+    const dobCheck = validateDob(form.dob);
+    if (!dobCheck.ok) {
+      return fail(dobCheck.message, { dobError: dobCheck.message });
+    }
+  }
+  return { ok: true };
 }
 
-/** 身份證區（在服務範圍之後） */
 function validateApplyIdSection(session, form) {
-  if (!shouldSendApplyBasicFields(session)) return pass();
-  if (form.idFrontPreview && form.idBackPreview) return pass();
+  if (!shouldSendApplyBasicFields(session)) return { ok: true };
+  if (form.idFrontPreview && form.idBackPreview) return { ok: true };
   return fail(APPLY_ERRORS.idCards);
 }
 
 function validateAgree(form) {
-  return form.agree ? pass() : fail(APPLY_ERRORS.agree);
+  if (!form.agree) return fail(APPLY_ERRORS.agree);
+  return { ok: true };
 }
 
-/** 順序：基本資料 → 地區 → 服務 → 體型 → 寄宿 → 身份證 → 寄宿牌照 → 條款 */
+export const APPLY_PERSONAL_INTRO_MIN = 30;
+export const APPLY_PERSONAL_INTRO_MAX = 300;
+
+/* ! shared：基本資料、身份證、簡介、同意條款 — validateApplyBasicSection 等 */
+
+function validateApplyPersonalIntro(form) {
+  const len = String(form.personalIntro ?? "").trim().length;
+  if (len < APPLY_PERSONAL_INTRO_MIN || len > APPLY_PERSONAL_INTRO_MAX) {
+    return fail(APPLY_ERRORS.personalIntro);
+  }
+  return { ok: true };
+}
+
+/* ! pet — /apply/pet */
+
 export function validatePetApplyForm(session, form, catalog) {
-  const boardingSelected = form.services?.includes(catalog.boardingService);
+  const basic = validateApplyBasicSection(session, form);
+  if (!basic.ok) return basic;
 
-  return chain([
-    () => validateApplyBasicSection(session, form),
-    () =>
-      form.region.length === 0 ? fail(APPLY_ERRORS.petRegion) : pass(),
-    () =>
-      form.services.length === 0 ? fail(APPLY_ERRORS.petServices) : pass(),
-    () => (form.sizes.length === 0 ? fail(APPLY_ERRORS.petSizes) : pass()),
-    () =>
-      boardingSelected && !form.boardingCap
-        ? fail(APPLY_ERRORS.boardingCap)
-        : pass(),
-    () => validateApplyIdSection(session, form),
-    () => {
-      if (!boardingSelected || !catalog.boardingNeedsCert) return pass();
-      if (!form.boardingLicensePreview && !form.boardingLicenseFile) {
-        return fail(APPLY_ERRORS.boardingLicense);
-      }
-      if (!String(form.boardingLicenseNo ?? "").trim()) {
-        return fail(APPLY_ERRORS.boardingLicenseNo);
-      }
-      const expiryCheck = validateDob(form.boardingLicenseExpiry);
-      if (!expiryCheck.ok) {
-        return fail(APPLY_ERRORS.boardingLicenseExpiry);
-      }
-      return pass();
-    },
-    () => validateAgree(form),
-  ]);
+  if (!form.region?.length) return fail(APPLY_ERRORS.petRegion);
+  if (!form.services?.length) return fail(APPLY_ERRORS.petServices);
+  if (!form.sizes?.length) return fail(APPLY_ERRORS.petSizes);
+
+  const boardingSelected = form.services.includes(catalog.boardingService);
+  if (boardingSelected && !form.boardingCap) {
+    return fail(APPLY_ERRORS.boardingCap);
+  }
+
+  let check = validateApplyPersonalIntro(form);
+  if (!check.ok) return check;
+  check = validateApplyIdSection(session, form);
+  if (!check.ok) return check;
+
+  if (boardingSelected && catalog.boardingNeedsCert) {
+    if (!form.boardingLicensePreview && !form.boardingLicenseFile) {
+      return fail(APPLY_ERRORS.boardingLicense);
+    }
+    if (!String(form.boardingLicenseNo ?? "").trim()) {
+      return fail(APPLY_ERRORS.boardingLicenseNo);
+    }
+    const expiryCheck = validateDob(form.boardingLicenseExpiry);
+    if (!expiryCheck.ok) {
+      return fail(APPLY_ERRORS.boardingLicenseExpiry);
+    }
+  }
+
+  return validateAgree(form);
 }
+
+/* ! repair — /apply/repair */
 
 export function validateRepairApplyForm(session, form, serviceGroups) {
-  return chain([
-    () => validateApplyBasicSection(session, form),
-    () =>
-      form.region.length === 0 ? fail(APPLY_ERRORS.repairRegion) : pass(),
-    () =>
-      form.services.length === 0 ? fail(APPLY_ERRORS.repairServices) : pass(),
-    () => validateApplyIdSection(session, form),
-    () => {
-      if (!repairSelectionNeedsCertificate(serviceGroups, form.services)) {
-        return pass();
-      }
-      const license = firstLicenseWithUpload(form.licenses);
-      if (license?.photoPreview || license?.photoFile) return pass();
+  const basic = validateApplyBasicSection(session, form);
+  if (!basic.ok) return basic;
+
+  if (!form.region?.length) return fail(APPLY_ERRORS.repairRegion);
+  if (!form.services?.length) return fail(APPLY_ERRORS.repairServices);
+
+  let check = validateApplyPersonalIntro(form);
+  if (!check.ok) return check;
+  check = validateApplyIdSection(session, form);
+  if (!check.ok) return check;
+
+  if (repairSelectionNeedsCertificate(serviceGroups, form.services)) {
+    const license = firstLicenseWithUpload(form.licenses);
+    if (!license?.photoPreview && !license?.photoFile) {
       return fail(APPLY_ERRORS.repairCert);
-    },
-    () => validateAgree(form),
-  ]);
+    }
+  }
+
+  return validateAgree(form);
 }
 
 export function assertPetApplyForm(session, form, catalog) {
@@ -976,8 +1021,9 @@ export function assertRepairApplyForm(session, form, serviceGroups) {
   if (!result.ok) throw new Error(result.message);
 }
 
-/* ── Submit (`apply_third_parties`) ── */
-
+/* ! ----------------------------- */
+/* ! Submit — submitPet/RepairApplication → apply_third_parties */
+/* ! ----------------------------- */
 
 function appendServiceAreas(formData, regionCodes) {
   for (const code of regionCodes ?? []) {
@@ -986,7 +1032,43 @@ function appendServiceAreas(formData, regionCodes) {
   }
 }
 
-/** Repair apply → workspace `apply_third_parties`. */
+async function appendApplyBasicFields(formData, session, form) {
+  const sendBasic = shouldSendApplyBasicFields(session);
+  if (!sendBasic) {
+    if (form.profileFile instanceof File) {
+      await appendProfileImageField(formData, form, { required: true });
+    }
+    return;
+  }
+
+  formData.append("name", form.name.trim());
+  if (form.company?.trim()) {
+    formData.append("company_name", form.company.trim());
+  }
+  const dob = dobToApiDate(form.dob);
+  if (dob) formData.append("date_birth", dob);
+  appendServiceAreas(formData, form.region);
+
+  const idFront = await fileFromPreview(
+    form.idFrontPreview,
+    "identity_card_front.jpg",
+    form.idFrontFile,
+  );
+  const idBack = await fileFromPreview(
+    form.idBackPreview,
+    "identity_card_back.jpg",
+    form.idBackFile,
+  );
+  if (!idFront || !idBack) {
+    throw new Error(APPLY_ERRORS.idCardsResubmit);
+  }
+  formData.append("identity_card_front", idFront);
+  formData.append("identity_card_back", idBack);
+  await appendProfileImageField(formData, form, { required: true });
+}
+
+/* ! repair — /apply/repair */
+
 export async function submitRepairApplication({
   session,
   form,
@@ -1002,44 +1084,14 @@ export async function submitRepairApplication({
   const skill = buildRepairSkillJson(serviceGroups, form.services);
   return submitApplyFormData(async (formData) => {
     formData.append("skill", skill);
-
-    const sendBasic = shouldSendApplyBasicFields(session);
-    if (sendBasic) {
-      formData.append("name", form.name.trim());
-      if (form.company?.trim()) {
-        formData.append("company_name", form.company.trim());
-      }
-      const dob = dobToApiDate(form.dob);
-      if (dob) formData.append("date_birth", dob);
-      appendServiceAreas(formData, form.region);
-
-      const idFront = await fileFromPreview(
-        form.idFrontPreview,
-        "identity_card_front.jpg",
-        form.idFrontFile,
-      );
-      const idBack = await fileFromPreview(
-        form.idBackPreview,
-        "identity_card_back.jpg",
-        form.idBackFile,
-      );
-      if (!idFront || !idBack) {
-        throw new Error(APPLY_ERRORS.idCardsResubmit);
-      }
-      formData.append("identity_card_front", idFront);
-      formData.append("identity_card_back", idBack);
-
-      await appendProfileImageField(formData, form, { required: true });
-    } else if (form.profileFile instanceof File) {
-      await appendProfileImageField(formData, form, { required: true });
-    }
+    await appendApplyBasicFields(formData, session, form);
 
     const needsCert = repairSelectionNeedsCertificate(
       serviceGroups,
       form.services,
     );
     const license = firstLicenseWithUpload(form.licenses);
-    if (needsCert || license) {
+    if (needsCert || license?.photoPreview || license?.photoFile) {
       const cert = await fileFromPreview(
         license?.photoPreview,
         "certificate.jpg",
@@ -1059,11 +1111,15 @@ export async function submitRepairApplication({
       }
     }
 
+    if (form.personalIntro?.trim()) {
+      formData.append("introduction", form.personalIntro.trim());
+    }
     await appendProjectPhotosToFormData(formData, form.projectPhotos);
   });
 }
 
-/** Pet apply → workspace `apply_third_parties`. */
+/* ! pet — /apply/pet */
+
 export async function submitPetApplication({ session, form, catalog }) {
   try {
     assertPetApplyForm(session, form, catalog);
@@ -1075,37 +1131,7 @@ export async function submitPetApplication({ session, form, catalog }) {
   const skill = buildPetSkillJson(catalog, form);
   return submitApplyFormData(async (formData) => {
     formData.append("skill", skill);
-
-    const sendBasic = shouldSendApplyBasicFields(session);
-    if (sendBasic) {
-      formData.append("name", form.name.trim());
-      if (form.company?.trim()) {
-        formData.append("company_name", form.company.trim());
-      }
-      const dob = dobToApiDate(form.dob);
-      if (dob) formData.append("date_birth", dob);
-      appendServiceAreas(formData, form.region);
-
-      const idFront = await fileFromPreview(
-        form.idFrontPreview,
-        "identity_card_front.jpg",
-        form.idFrontFile,
-      );
-      const idBack = await fileFromPreview(
-        form.idBackPreview,
-        "identity_card_back.jpg",
-        form.idBackFile,
-      );
-      if (!idFront || !idBack) {
-        throw new Error(APPLY_ERRORS.idCardsResubmit);
-      }
-      formData.append("identity_card_front", idFront);
-      formData.append("identity_card_back", idBack);
-
-      await appendProfileImageField(formData, form, { required: true });
-    } else if (form.profileFile instanceof File) {
-      await appendProfileImageField(formData, form, { required: true });
-    }
+    await appendApplyBasicFields(formData, session, form);
 
     const boardingSelected = form.services?.includes(catalog.boardingService);
     if (boardingSelected && catalog.boardingNeedsCert) {
@@ -1123,28 +1149,28 @@ export async function submitPetApplication({ session, form, catalog }) {
       }
     }
 
-    const extraCert = form.certificates?.find(
-      (row) => row?.photoFile || row?.photoPreview,
-    );
-    if (extraCert && !formData.has("certificate")) {
-      const cert = await fileFromPreview(
-        extraCert.photoPreview,
-        "certificate.jpg",
-        extraCert.photoFile,
+    if (!formData.has("certificate")) {
+      const extraCert = form.certificates?.find(
+        (row) => row?.photoFile || row?.photoPreview,
       );
-      if (cert) {
-        formData.append("certificate", cert);
-        if (extraCert.name?.trim()) {
-          formData.append("license_name", extraCert.name.trim());
+      if (extraCert) {
+        const cert = await fileFromPreview(
+          extraCert.photoPreview,
+          "certificate.jpg",
+          extraCert.photoFile,
+        );
+        if (cert) {
+          formData.append("certificate", cert);
+          if (extraCert.name?.trim()) {
+            formData.append("license_name", extraCert.name.trim());
+          }
         }
       }
     }
 
-    const intro = String(form.personalIntro ?? "").trim();
-    if (intro) {
-      formData.append("introduction", intro);
+    if (form.personalIntro?.trim()) {
+      formData.append("introduction", form.personalIntro.trim());
     }
-
     await appendProjectPhotosToFormData(formData, form.projectPhotos);
   });
 }

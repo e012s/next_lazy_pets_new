@@ -387,7 +387,6 @@ function Register({ method, setMethod, phone, setPhone, email, setEmail, name, s
             ) : (
               <span className="size-5 rounded-full border-[1.5px] border-[#c6ccd2] bg-white" />
             )}
-            {/* TODO: link 服務條款 / 私隱政策 when the pages exist */}
             <span>
               我同意 <span className="text-[#0091b2]">服務條款</span> 及 <span className="text-[#0091b2]">私隱政策</span>
             </span>

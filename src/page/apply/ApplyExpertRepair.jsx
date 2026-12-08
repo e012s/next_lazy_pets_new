@@ -18,6 +18,8 @@ import { DobDatePickerPopover } from "@/components/DobDatePickerPopover";
 import { PhotoBrowseImage } from "@/components/PhotoBrowseImage";
 import { useApplyForm } from "@/pages/apply/applyShared";
 import {
+  APPLY_PERSONAL_INTRO_MAX,
+  APPLY_PERSONAL_INTRO_MIN,
   submitRepairApplication,
   validateRepairApplyForm,
   emptyRepairFormFromSession,
@@ -96,6 +98,7 @@ export default function ApplyExpertRepair() {
     idBackPreview,
     licenses,
     projectPhotos,
+    personalIntro,
     agree,
     error,
     dobError,
@@ -327,6 +330,13 @@ export default function ApplyExpertRepair() {
 
       <div className="my-8 h-px bg-[#c6ccd2]" />
 
+      <RepairPersonalIntroSection
+        value={personalIntro}
+        onChange={(value) => patchForm({ personalIntro: value })}
+      />
+
+      <div className="my-8 h-px bg-[#c6ccd2]" />
+
       <section>
         <ApplyHkIdSection
           idFrontPreview={idFrontPreview}
@@ -467,6 +477,35 @@ export default function ApplyExpertRepair() {
     </form>
   </div>);
 }
+
+function RepairPersonalIntroSection({ value, onChange }) {
+  const len = String(value ?? "").length;
+  return (
+    <section>
+      <h2 className="text-[20px] leading-7 font-bold text-foreground">
+        個人簡介 <span className="text-[14px] leading-5 font-normal text-muted">(必填)</span>
+      </h2>
+      <p className="mt-2 text-[13px] leading-5 text-muted">
+        簡單介紹你嘅經驗同做嘢風格，會顯示喺專家檔案「關於我」，客人揀師傅時會見到
+      </p>
+      <textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="例：從事水電工程15年，持有電業工程人員註冊證。做嘢準時、收費透明，完工後會清理現場。"
+        rows={5}
+        maxLength={APPLY_PERSONAL_INTRO_MAX}
+        className="mt-4 w-full resize-y rounded-lg border border-[#c6ccd2] bg-white px-3 py-2.5 text-[14px] leading-5 text-foreground outline-none placeholder:text-placeholder focus-visible:border-brand"
+      />
+      <div className="mt-1.5 flex items-center justify-between text-[12px] leading-[18px] text-muted">
+        <span>最少 {APPLY_PERSONAL_INTRO_MIN} 字</span>
+        <span>
+          {len} / {APPLY_PERSONAL_INTRO_MAX}
+        </span>
+      </div>
+    </section>
+  );
+}
+
 function LicensePhoto({ licenseId, previewUrl, onFile, onRemove }) {
   const inputId = `apply-repair-license-photo-${licenseId}`;
   return (

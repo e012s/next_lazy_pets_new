@@ -29,6 +29,8 @@ const boardingPickupOptions = ["可以提供", "唔提供"];
 const PET_PROFILE_PHOTO_INPUT_ID = "apply-pet-profile-photo";
 const PET_BOARDING_LICENSE_INPUT_ID = "apply-pet-boarding-license";
 const PET_PROJECT_PHOTOS_INPUT_ID = "apply-pet-project-photos";
+const PET_INTRO_MIN = 30;
+const PET_INTRO_MAX = 300;
 
 const PET_FORM = {
   serviceId: 2,
@@ -402,6 +404,13 @@ export default function ApplyExpertPet() {
 
         <div className="my-8 h-px bg-[#c6ccd2]" />
 
+        <PetPersonalIntroSection
+          value={personalIntro}
+          onChange={(value) => patchForm({ personalIntro: value })}
+        />
+
+        <div className="my-8 h-px bg-[#c6ccd2]" />
+
         <section>
           <ApplyHkIdSection
             idFrontPreview={idFrontPreview}
@@ -560,10 +569,10 @@ export default function ApplyExpertPet() {
 
         <section className="text-muted">
           <h2 className="text-[20px] leading-7 font-bold text-foreground">
-            過往服務相片 <span className="text-[14px] leading-5 font-normal">(可後補)</span>
+            過往工作相片 <span className="text-[14px] leading-5 font-normal">(可後補)</span>
           </h2>
           <p className="mt-2 text-[13px] leading-5">
-            建議上傳服務過程或完成後相片，客人揀專家時會見到
+            建議上傳寵物散步、照顧或美容相片，客人揀專家時會見到
           </p>
           <div className="mt-4 grid grid-cols-3 gap-2.5">
             {projectPhotos.map((photo, photoIndex) => (
@@ -588,7 +597,7 @@ export default function ApplyExpertPet() {
               <ApplyUploadPlaceholder
                 hint="新增"
                 className="aspect-square w-full gap-1.5"
-                ariaLabel="新增服務相片"
+                ariaLabel="新增工作相片"
                 htmlFor={PET_PROJECT_PHOTOS_INPUT_ID}
               />
             ) : null}
@@ -606,24 +615,6 @@ export default function ApplyExpertPet() {
           />
           <p className="mt-2 text-right text-[12px] leading-[18px]">
             {projectPhotos.length} / 20
-          </p>
-        </section>
-
-        <div className="my-8 h-px bg-[#c6ccd2]" />
-
-        <section>
-          <h2 className="text-[20px] leading-7 font-bold">個人簡介</h2>
-          <p className="mt-2 text-[13px] leading-5 text-muted">簡介你的寵物服務經驗、專長同風格</p>
-          <textarea
-            value={personalIntro}
-            onChange={(event) => patchForm({ personalIntro: event.target.value })}
-            placeholder="例：8 年寵物美容經驗，擅長細狗同貓咪美容…"
-            rows={5}
-            maxLength={500}
-            className="mt-4 w-full resize-y rounded-lg border border-[#c6ccd2] bg-white px-3 py-2.5 text-[14px] leading-5 text-foreground outline-none placeholder:text-placeholder"
-          />
-          <p className="mt-1.5 text-right text-[12px] leading-[18px] text-muted">
-            {String(personalIntro ?? "").length} / 500
           </p>
         </section>
 
@@ -659,6 +650,34 @@ export default function ApplyExpertPet() {
         <p className="mt-4 text-center text-[12px] leading-[18px] text-[#797979]">提交後需審批，通常 1–2 個工作天</p>
       </form>
     </div>
+  );
+}
+
+function PetPersonalIntroSection({ value, onChange }) {
+  const len = String(value ?? "").length;
+  return (
+    <section>
+      <h2 className="text-[20px] leading-7 font-bold text-foreground">
+        個人簡介 <span className="text-[14px] leading-5 font-normal text-muted">(必填)</span>
+      </h2>
+      <p className="mt-2 text-[13px] leading-5 text-muted">
+        簡單介紹你嘅經驗同照顧方式，會顯示喺專家檔案「關於我」，客人揀專家時會見到
+      </p>
+      <textarea
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        placeholder="例：本人係狂熱狗狗愛好者，自細養狗，持有寵物急救證書。每次散步會發送相片及位置更新，俾主人安心。"
+        rows={5}
+        maxLength={PET_INTRO_MAX}
+        className="mt-4 w-full resize-y rounded-lg border border-[#c6ccd2] bg-white px-3 py-2.5 text-[14px] leading-5 text-foreground outline-none placeholder:text-placeholder focus-visible:border-brand"
+      />
+      <div className="mt-1.5 flex items-center justify-between text-[12px] leading-[18px] text-muted">
+        <span>最少 {PET_INTRO_MIN} 字</span>
+        <span>
+          {len} / {PET_INTRO_MAX}
+        </span>
+      </div>
+    </section>
   );
 }
 
