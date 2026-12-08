@@ -62,8 +62,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding: 0 20px;
-  background: #f9fafc;
+  padding: 16px 20px 0;
 }
 .nw-copy h1 {
   margin: 0;
@@ -99,7 +98,6 @@
   gap: 6px;
   padding-top: 36px;
   padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
-  background: #f9fafc;
 }
 .nw-dot {
   width: 8px;
@@ -114,7 +112,6 @@
 .nw-card {
   background: #fff;
   border-radius: 20px;
-  box-shadow: 0 10px 30px rgba(16, 40, 48, 0.12);
 }
 @media (prefers-reduced-motion: reduce) {
   .nw-track { transition: none; }

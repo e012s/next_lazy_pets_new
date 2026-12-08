@@ -101,14 +101,6 @@ function Icon({ name, className = "" }) {
   );
 }
 
-function ExpertPill() {
-  return (
-    <span className="rounded-[10px] bg-white px-2 py-[2px] text-[12px] leading-[17px] text-[#0091b2]">
-      專家版
-    </span>
-  );
-}
-
 function Header({ title, subtitle, onBack }) {
   return (
     <header className="relative h-[208px] overflow-hidden bg-[#0091b2] text-white">
@@ -121,8 +113,10 @@ function Header({ title, subtitle, onBack }) {
         </button>
       ) : (
         <div className="absolute left-5 top-6 flex items-center gap-2">
-            <img src={`${IMG}/partner-logo.png`} alt="Lazy" className="h-[40px] w-[40px] object-contain" />
-          <ExpertPill />
+          <img src={`${IMG}/partner-logo.png`} alt="Lazy" className="h-[40px] w-[40px] object-contain" />
+          <span className="rounded-[10px] bg-white px-2 py-[2px] text-[12px] leading-[17px] text-[#0091b2]">
+            專家版
+          </span>
         </div>
       )}
       <div className="absolute left-5 top-24 flex flex-col gap-[6px]">
@@ -223,9 +217,8 @@ function MethodToggle({ value, onChange, options = LOGIN_METHOD.toggleOptions })
           role="tab"
           aria-selected={value === key}
           onClick={() => onChange(key)}
-          className={`h-10 flex-1 rounded-[20px] text-[14px] ${
-            value === key ? "bg-[#0091b2] font-bold text-white" : "border border-[#c6ccd2] bg-white text-[#797979]"
-          }`}
+          className={`h-10 flex-1 rounded-[20px] text-[14px] ${value === key ? "bg-[#0091b2] font-bold text-white" : "border border-[#c6ccd2] bg-white text-[#797979]"
+            }`}
         >
           {label}
         </button>
@@ -489,9 +482,8 @@ function Otp({ phone, register, onBack, onVerified }) {
             return (
               <span
                 key={i}
-                className={`flex h-[54px] w-[50px] items-center justify-center rounded-lg bg-white text-[20px] font-bold text-[#4d5257] ${
-                  active ? "border-2 border-[#0091b2]" : error ? "border border-[#d95959]" : "border border-[#c6ccd2]"
-                }`}
+                className={`flex h-[54px] w-[50px] items-center justify-center rounded-lg bg-white text-[20px] font-bold text-[#4d5257] ${active ? "border-2 border-[#0091b2]" : error ? "border border-[#d95959]" : "border border-[#c6ccd2]"
+                  }`}
               >
                 {code[i] ?? ""}
               </span>

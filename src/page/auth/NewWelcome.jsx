@@ -27,6 +27,7 @@ const PAGES = [
 ];
 
 const THRESHOLD = 50;
+const ART_H = 560;
 function useFit(designH) {
   const ref = useRef(null);
   const [fit, setFit] = useState(1);
@@ -36,8 +37,7 @@ function useFit(designH) {
     if (!el) return;
     const measure = () => {
       const h = el.getBoundingClientRect().height;
-      // Snap to 1 near the 812 layout so that frame stays pixel-identical.
-      const next = h >= 580 ? 1 : Math.min(1, h / designH);
+      const next = h >= designH ? 1 : h / designH;
       setFit(Number.isFinite(next) && next > 0 ? next : 1);
     };
     measure();
@@ -47,23 +47,6 @@ function useFit(designH) {
   }, [designH]);
 
   return [ref, fit];
-}
-
-function ExpertPill() {
-  return (
-    <span className="rounded-[10px] bg-white px-2 py-[2px] text-[12px] leading-[17px] text-[#0091b2]">
-      專家版
-    </span>
-  );
-}
-
-function PartnerMark() {
-  return (
-    <div className="flex items-center gap-2">
-      <img src={`${IMG}/partner-logo.png`} alt="Lazy" className="h-[40px] w-[40px] object-contain" />
-      <ExpertPill />
-    </div>
-  );
 }
 
 function Hero({ id, height }) {
@@ -81,8 +64,8 @@ function ScaledStage({ fit, children }) {
       <div
         className="nw-art-stage"
         style={{
-          width: 375, 
-          height: "100%",
+          width: 375,
+          height: ART_H,
           top: "env(safe-area-inset-top, 0px)",
           transform: `translateX(-50%) scale(${fit})`,
           transformOrigin: "top center",
@@ -97,8 +80,8 @@ function ScaledStage({ fit, children }) {
 function We01Art() {
   return (
     <>
-      <img src={`${IMG}/we01-front.png`} alt="" className="absolute left-[36px] top-[92px] h-[225.12px] w-[107.52px] object-contain" draggable={false}/>
-      <img src={`${IMG}/we01-characters.png`} alt="" className="absolute left-[100px] top-[208px] h-[328.9px] w-[230px] object-contain" draggable={false}/>
+      <img src={`${IMG}/we01-front.png`} alt="" className="absolute left-[36px] top-[92px] h-[225.12px] w-[107.52px] object-contain" draggable={false} />
+      <img src={`${IMG}/we01-characters.png`} alt="" className="absolute left-[100px] top-[208px] h-[328.9px] w-[230px] object-contain" draggable={false} />
     </>
   );
 }
@@ -189,7 +172,7 @@ function We03Card() {
 const START_BTN = "nw-start flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-lg bg-[#0091b2] text-[16px] font-bold text-white";
 
 function WelcomeSlide({ item, onStart }) {
-  const [artRef, fit] = useFit(100);
+  const [artRef, fit] = useFit(ART_H);
   return (
     <section className="nw-page">
       <Hero id={item.id} height={item.header * fit} />
@@ -300,7 +283,12 @@ export default function NewWelcome({ onDone }) {
         className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between px-5"
         style={{ paddingTop: "calc(24px + env(safe-area-inset-top, 0px))" }}
       >
-        <PartnerMark />
+        <div className="flex items-center gap-2">
+          <img src={`${IMG}/partner-logo.png`} alt="Lazy" className="h-[40px] w-[40px] object-contain" />
+          <span className="rounded-[10px] bg-white px-2 py-[2px] text-[12px] leading-[17px] text-[#0091b2]">
+            專家版
+          </span>
+        </div>
         {page !== last ? (
           <button
             type="button"
