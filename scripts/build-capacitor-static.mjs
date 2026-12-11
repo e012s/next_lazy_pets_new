@@ -28,6 +28,13 @@ function stashApiRoutes() {
   return true;
 }
 
+/** Dev/build type validators cache `src/app/api` paths; drop them when API is stashed. */
+function clearStaleNextRouteTypes() {
+  for (const sub of ["dev/types", "types"]) {
+    rmrf(path.join(root, ".next", sub));
+  }
+}
+
 function restoreApiRoutes(stashed) {
   if (!stashed || !fs.existsSync(stashedApi)) return;
   rmrf(apiDir);
@@ -36,6 +43,7 @@ function restoreApiRoutes(stashed) {
 }
 
 const stashed = stashApiRoutes();
+if (stashed) clearStaleNextRouteTypes();
 
 const buildEnv = {
   ...process.env,
