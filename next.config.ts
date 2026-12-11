@@ -9,7 +9,7 @@ const extraDevOrigins =
     .map((origin) => origin.trim())
     .filter(Boolean) ?? [];
 
-/** 只有 `npm run build:cap` 會設為 1 → 輸出靜態 `out/` 給 Capacitor */
+/** 只有 `npm run build_cap` 會設為 1 → 輸出靜態 `out/` 給 Capacitor */
 const capacitorStaticExport = process.env.CAPACITOR_STATIC_EXPORT === "1";
 
 const nextConfig: NextConfig = {

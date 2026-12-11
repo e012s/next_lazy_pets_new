@@ -21,7 +21,7 @@ function stashApiRoutes() {
   rmrf(stashDir);
   fs.mkdirSync(stashDir, { recursive: true });
   if (!fs.existsSync(apiDir)) {
-    console.warn("[build:cap] src/app/api missing — skip stash");
+    console.warn("[build_cap] src/app/api missing — skip stash");
     return false;
   }
   fs.renameSync(apiDir, stashedApi);
@@ -42,7 +42,7 @@ const buildEnv = {
   CAPACITOR_STATIC_EXPORT: "1",
 };
 
-console.log("[build:cap] next build (output: export)…");
+console.log("[build_cap] next build (output: export)…");
 const build = spawnSync("npx", ["next", "build"], {
   cwd: root,
   env: buildEnv,
@@ -55,7 +55,7 @@ if (build.status !== 0) {
   process.exit(build.status ?? 1);
 }
 
-console.log("[build:cap] npx cap sync…");
+console.log("[build_cap] npx cap sync…");
 const sync = spawnSync("npx", ["cap", "sync"], {
   cwd: root,
   env: buildEnv,

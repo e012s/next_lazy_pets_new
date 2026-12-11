@@ -16,6 +16,6 @@ out/
 
 .cap-build-stash/
 
-# Capacitor generated web bundle copies (sources stay in `out/` after build:cap)
+# Capacitor generated web bundle copies (sources stay in `out/` after build_cap)
 android/app/src/main/assets/public
 ios/App/App/public

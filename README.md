@@ -36,7 +36,7 @@ npm run dev
 App 内嵌 `out/` 静态页，API 直连 workspace（与 f7 工程相同），**不需要**配置远程 WebView 地址。
 
 ```bash
-npm run build:cap
+npm run build_cap
 npx cap open ios
 # 或
 npx cap open android
