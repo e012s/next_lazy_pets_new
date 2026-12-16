@@ -27,7 +27,6 @@ const COPY = {
   phoneInvalid: "請輸入 8 位數字嘅手提電話號碼",
   emailEmpty: "請輸入電郵地址",
   emailInvalid: "電郵格式不正確，例如 name@email.com",
-  nameEmpty: "請輸入用戶名稱",
   agreeEmpty: "請先同意服務條款及私隱政策",
   codeEmpty: "請輸入 6 位數驗證碼",
   emailSoon: "電郵登入／註冊暫未開放，請先用手提電話",
@@ -310,7 +309,7 @@ function SignIn({ method, setMethod, phone, setPhone, email, setEmail, onSent, g
 }
 
 /** SU01 (empty) · SU02 (missing / wrong fields) */
-function Register({ method, setMethod, phone, setPhone, email, setEmail, name, setName, onSent, goSignIn }) {
+function Register({ method, setMethod, phone, setPhone, email, setEmail, onSent, goSignIn }) {
   const { third_party_login_send_code } = useAuthenticate();
   const [agree, setAgree] = useState(false);
   const [errors, setErrors] = useState({});
@@ -324,14 +323,13 @@ function Register({ method, setMethod, phone, setPhone, email, setEmail, name, s
   async function submit() {
     if (busyLock.current) return;
     const next = {
-      name: name.trim() ? "" : COPY.nameEmpty,
       contact: method === "phone" ? phoneError(phone) : emailError(email),
       agree: agree ? "" : COPY.agreeEmpty,
     };
     setErrors(next);
     if (Object.values(next).some(Boolean)) return;
     if (method === "email") {
-      await registerWithEmail({ name: name.trim(), email: email.trim() });
+      await registerWithEmail({ email: email.trim() });
       setErrors({ form: COPY.emailSoon });
       return;
     }
@@ -359,15 +357,6 @@ function Register({ method, setMethod, phone, setPhone, email, setEmail, name, s
             <span>{banner}</span>
           </div>
         ) : null}
-        <Field
-          label="用戶名稱"
-          icon="user"
-          error={errors.name}
-          autoComplete="name"
-          placeholder="輸入用戶名稱"
-          value={name}
-          onChange={(event) => { setName(event.target.value); clear("name"); }}
-        />
         <p className="-mb-0 text-[14px] font-bold leading-5 text-[#4d5257]">聯絡方式</p>
         <MethodToggle value={method} onChange={(next) => { setMethod(next); clear("contact"); }} />
         {method === "phone" ? (
@@ -528,7 +517,7 @@ function Otp({ phone, register, onBack, onVerified }) {
 }
 
 /** SU04 */
-function RegisterDone({ name, next }) {
+function RegisterDone({ next }) {
   return (
     <div className="mx-[15px] flex flex-col items-center gap-4 pt-[200px] pb-8 text-center">
       <span className="flex size-24 items-center justify-center rounded-full bg-[#e5f4f7] text-[#0091b2]">
@@ -536,7 +525,7 @@ function RegisterDone({ name, next }) {
       </span>
       <h1 className="text-[22px] font-bold leading-8 text-[#4d5257]">註冊成功！</h1>
       <p className="text-[14px] leading-5 text-[#797979]">
-        {name}，歡迎加入 Lazy！
+        歡迎加入 Lazy！
         <br />
         下一步請申請成為專家，審批通過後就可以開始接單。
       </p>
@@ -557,7 +546,6 @@ function NewLoginFlow() {
   const [method, setMethod] = useState(LOGIN_METHOD.defaultMethod);
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
   const [from, setFrom] = useState("signin");
   const [next, setNext] = useState("/");
 
@@ -580,13 +568,11 @@ function NewLoginFlow() {
       />
     );
   }
-  if (view === "done") return <RegisterDone name={name.trim()} next={next} />;
+  if (view === "done") return <RegisterDone next={next} />;
   if (view === "register") {
     return (
       <Register
         {...shared}
-        name={name}
-        setName={setName}
         goSignIn={() => setView("signin")}
         onSent={() => { setFrom("register"); setView("otp"); }}
       />

@@ -16,8 +16,8 @@ export const viewport = {
 
 export const metadata = {
   title: {
-    default: "Lazy Pets 專家",
-    template: "%s · Lazy Pets",
+    default: "師傅",
+    template: "師傅",
   },
   description: "Lazy Pets 專家接單：寵物散步、寄宿、美容同維修任務。",
   icons: {

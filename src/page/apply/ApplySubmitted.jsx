@@ -234,9 +234,6 @@ function petSummaryRows(summary) {
     plainRow("其他相關證書", `${summary.certificateCount} 項 (可後補)`),
   );
   rows.push(plainRow("過往服務相片", `${summary.photoCount} 張`));
-  if (summary.personalIntro) {
-    rows.push(plainRow("個人簡介", summary.personalIntro));
-  }
   return rows;
 }
 
