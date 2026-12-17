@@ -1,6 +1,7 @@
 "use client";
 
 import { iconSrc } from "@/icons/sources";
+import { ServiceIcon } from "@/components/orders/ServiceIcon";
 import { money } from "@/services/functionService";
 import { repairJob } from "@/services/mock/repair";
 import { RepairActions } from "@/components/findTasks/RepairActions";
@@ -20,10 +21,10 @@ function FindTaskCardRow({ iconSrc: src, label, children, valueClassName }) {
   );
 }
 
-function PetKindIcon({ kind }) {
+function PetKindIcon({ kind, serviceIcon }) {
   const key = kind === "boarding" ? "pet-boarding" : "pet-walk";
   return (
-    <img src={iconSrc[key]} alt="" aria-hidden className="size-12 shrink-0 object-contain" />
+    <ServiceIcon src={serviceIcon} fallback={iconSrc[key]} alt="" aria-hidden className="size-12 shrink-0 object-contain" />
   );
 }
 
@@ -31,8 +32,9 @@ function RepairCardBody({ job }) {
   return (
     <>
       <div className="flex gap-3">
-        <img
-          src={iconSrc["repair-ac"]}
+        <ServiceIcon
+          src={job.serviceIcon}
+          fallback={iconSrc["repair-ac"]}
           alt=""
           aria-hidden
           className="inline-block size-12 shrink-0 object-contain"
@@ -86,7 +88,7 @@ function PetCardBody({ task, onAccepted }) {
   return (
     <>
       <div className="flex gap-3">
-        <PetKindIcon kind={task.kind} />
+        <PetKindIcon kind={task.kind} serviceIcon={task.serviceIcon} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-title font-bold text-foreground">

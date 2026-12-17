@@ -2,11 +2,9 @@
 
 import { Suspense } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import { Screen } from "@/components/Screen";
-import OrderMap from "@/pages/orders/OrderMap";
 import { OrderDailyLogScreen } from "@/pages/orders/OrderDailyLog";
 import { OrderReportScreen } from "@/pages/orders/OrderReport";
-import { orderDetailPath, routeParamId } from "@/services/functionService";
+import { routeParamId } from "@/services/functionService";
 
 function useRouteOrderId(paramId) {
   const params = useParams();
@@ -25,14 +23,6 @@ function withRouteId(paramId, render, fallback = null) {
       <RouteIdInner paramId={paramId}>{render}</RouteIdInner>
     </Suspense>
   );
-}
-
-export function StaticOrderMap({ paramId }) {
-  return withRouteId(paramId, (id) => (
-    <Screen title="地圖" backHref={orderDetailPath(id, { back: "/orders" })}>
-      <OrderMap id={id} />
-    </Screen>
-  ));
 }
 
 export function StaticOrderLog({ paramId }) {

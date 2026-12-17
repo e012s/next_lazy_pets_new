@@ -216,7 +216,7 @@ function buildSubmittedSummaryFromUser(user, serviceId) {
         ? user.certificates.length
         : 0,
       licenseMax: 3,
-      photoCount: Array.isArray(user?.extra_info) ? user.extra_info.length : 0,
+      photoCount: existingExtraInfoFor(user, 1).length,
     };
   }
 
@@ -251,8 +251,8 @@ function buildSubmittedSummaryFromUser(user, serviceId) {
     certificateCount: Array.isArray(user?.certificates)
       ? user.certificates.length
       : 0,
-    photoCount: Array.isArray(user?.extra_info) ? user.extra_info.length : 0,
-    personalIntro: String(user?.introduction ?? user?.remark ?? "").trim(),
+    photoCount: existingExtraInfoFor(user, 2).length,
+    personalIntro: introductionFor(user, 2),
   };
 }
 
@@ -558,6 +558,57 @@ export function applyBasicFieldsFromSession(session, global) {
 }
 
 /* ! ----------------------------- */
+/* ! API v1.7 / v1.8 — 按服務的證書、過往工作相片、個人簡介 */
+/* ! ----------------------------- */
+
+const APPLY_SERVICE_TYPE = { 1: "repair", 2: "pet" };
+
+/** 已有申請中的服務（v1.7：申請中可再提交修改）→ 才需要 keep 欄位 */
+function hasPendingApplication(profile) {
+  return (profile?.services ?? []).some((row) => Number(row?.status) === 1);
+}
+
+function existingCertificatesFor(profile, serviceId) {
+  const type = APPLY_SERVICE_TYPE[serviceId];
+  const pending = (profile?.services ?? []).some(
+    (row) =>
+      Number(row?.service) === Number(serviceId) && Number(row?.status) === 1,
+  );
+  const app = profile?.application?.certificates?.[type];
+  if (pending && Array.isArray(app)) return app;
+  const list = Array.isArray(profile?.certificates) ? profile.certificates : [];
+  return list.filter(
+    (c) => c?.service == null || Number(c.service) === Number(serviceId),
+  );
+}
+
+function existingExtraInfoFor(profile, serviceId) {
+  const type = APPLY_SERVICE_TYPE[serviceId];
+  const keep = profile?.application?.extra_info_keep?.[type];
+  if (Array.isArray(keep)) return keep;
+  const list = profile?.extra_info?.[type];
+  return Array.isArray(list) ? list : [];
+}
+
+function introductionFor(profile, serviceId) {
+  const row = profile?.services?.find(
+    (e) => Number(e?.service) === Number(serviceId),
+  );
+  const app = profile?.application?.introduction;
+  return String(
+    row?.introduction ??
+      app?.[String(serviceId)] ??
+      profile?.introduction ??
+      profile?.remark ??
+      "",
+  ).trim();
+}
+
+function certImage(c) {
+  return String(c?.url ?? c?.image ?? "").trim();
+}
+
+/* ! ----------------------------- */
 /* ! Form Initial State — 表單初始值：已申請預填 vs 新申請空技能 */
 /* ! ----------------------------- */
 
@@ -576,7 +627,9 @@ const boardingPickupOptions = ["可以提供", "唔提供"];
 
 export function petFormFromSession(session, catalog, global) {
   const basics = applyBasicFieldsFromSession(session, global);
-  const skills = skillsForService(session?.profile, 2);
+  const profile = session?.profile;
+  const skills = skillsForService(profile, 2);
+  const allPetCerts = existingCertificatesFor(profile, 2);
   const { visitGroup, boardingGroup, sizeGroup, capGroup, boardingService } =
     catalog;
 
@@ -598,6 +651,11 @@ export function petFormFromSession(session, catalog, global) {
   const boardingCap =
     skillsWithTitleHint(skills, "最多接").find((row) => row?.content)
       ?.content ?? "";
+  /* 有揀寄宿：第一張寵物證書放「動物寄養所牌照」，其餘放「其他相關證書」 */
+  const boardingCertFirst =
+    selectedServices.includes(boardingService) && allPetCerts.length > 0;
+  const petCerts = boardingCertFirst ? allPetCerts : [];
+  const otherPetCerts = boardingCertFirst ? allPetCerts.slice(1) : allPetCerts;
 
   return {
     ...basics,
@@ -605,27 +663,38 @@ export function petFormFromSession(session, catalog, global) {
     sizes: [...new Set(sizes)],
     boardingCap,
     boardingPickup: boardingPickupOptions[0],
-    boardingLicensePreview: "",
+    boardingLicensePreview: petCerts[0] ? certImage(petCerts[0]) : "",
     boardingLicenseFile: null,
-    boardingLicenseNo: "",
+    boardingLicenseNo: String(petCerts[0]?.license_name ?? "").trim(),
     boardingLicenseExpiry: "",
-    certificates: [],
-    projectPhotos: [],
-    personalIntro: String(
-      session?.profile?.introduction ?? session?.profile?.remark ?? "",
-    ).trim(),
+    boardingExistingId: petCerts[0]?.id ?? null,
+    certificates: otherPetCerts.map((c, i) => ({
+      id: i + 1,
+      name: String(c?.license_name ?? "").trim(),
+      photoPreview: certImage(c),
+      uploadedAt: "",
+      existingId: c?.id ?? null,
+    })),
+    projectPhotos: existingExtraInfoFor(profile, 2).map((url, i) => ({
+      id: i + 1,
+      preview: url,
+      existingUrl: url,
+    })),
+    personalIntro: introductionFor(profile, 2),
     agree: false,
     error: "",
     dobError: "",
     dobCalendarOpen: false,
-    nextCertId: 1,
-    nextProjectPhotoId: 1,
+    nextCertId: otherPetCerts.length + 1,
+    nextProjectPhotoId: existingExtraInfoFor(profile, 2).length + 1,
   };
 }
 
 export function repairFormFromSession(session, serviceGroups, global) {
   const basics = applyBasicFieldsFromSession(session, global);
-  const skills = skillsForService(session?.profile, 1);
+  const profile = session?.profile;
+  const skills = skillsForService(profile, 1);
+  const repairCerts = existingCertificatesFor(profile, 1);
   const allowed = new Set();
   for (const group of serviceGroups) {
     for (const raw of group.items ?? []) {
@@ -641,18 +710,28 @@ export function repairFormFromSession(session, serviceGroups, global) {
   return {
     ...basics,
     services: [...new Set(services)],
-    licenses: [
-      { id: 1, name: "", years: "", photoPreview: "", photoFile: null },
-    ],
-    projectPhotos: [],
-    personalIntro: String(
-      session?.profile?.introduction ?? session?.profile?.remark ?? "",
-    ).trim(),
+    licenses: repairCerts.length
+      ? repairCerts.map((c, i) => ({
+          id: i + 1,
+          name: String(c?.license_name ?? "").trim(),
+          years:
+            c?.years_of_experience != null ? String(c.years_of_experience) : "",
+          photoPreview: certImage(c),
+          photoFile: null,
+          existingId: c?.id ?? null,
+        }))
+      : [{ id: 1, name: "", years: "", photoPreview: "", photoFile: null }],
+    projectPhotos: existingExtraInfoFor(profile, 1).map((url, i) => ({
+      id: i + 1,
+      preview: url,
+      existingUrl: url,
+    })),
+    personalIntro: introductionFor(profile, 1),
     agree: false,
     error: "",
     dobError: "",
-    nextLicenseId: 3,
-    nextProjectPhotoId: 1,
+    nextLicenseId: Math.max(repairCerts.length + 1, 3),
+    nextProjectPhotoId: existingExtraInfoFor(profile, 1).length + 1,
     dobCalendarOpen: false,
   };
 }
@@ -849,19 +928,98 @@ export async function fileFromPreview(preview, filename, storedFile) {
   }
 }
 
-async function appendProjectPhotosToFormData(formData, projectPhotos) {
+/**
+ * 過往工作相片（v1.7）：新相片 → extra_info_files[pet|repair][]；
+ * 已有相片（existingUrl）→ 修改申請時用 extra_info_keep[type][] 列出保留的 url。
+ */
+async function appendProjectPhotosToFormData(
+  formData,
+  projectPhotos,
+  type,
+  sendKeep,
+) {
   const rows = Array.isArray(projectPhotos) ? projectPhotos : [];
+  const keep = [];
   let index = 0;
   for (const row of rows) {
+    if (row?.existingUrl && !(row?.photoFile instanceof File)) {
+      keep.push(row.existingUrl);
+      continue;
+    }
     const file = await fileFromPreview(
       row?.preview,
       `extra_info_${index + 1}.jpg`,
       row?.photoFile,
     );
     if (!file) continue;
-    formData.append("extra_info[]", file);
+    formData.append(`extra_info_files[${type}][]`, file);
     index += 1;
   }
+  if (!sendKeep) return;
+  if (keep.length === 0) formData.append(`extra_info_keep[${type}][]`, "");
+  for (const url of keep) formData.append(`extra_info_keep[${type}][]`, url);
+}
+
+/**
+ * 證書（v1.8）：新檔 → certificate[type][]，牌照名稱／年資按次序對齊；
+ * 已有證書（existingId，未換圖）→ 修改申請時用 certificate_keep[type][] 保留。
+ */
+async function appendCertificatesToFormData(formData, rows, type, sendKeep) {
+  const keep = [];
+  let index = 0;
+  for (const row of rows) {
+    if (
+      row?.existingId != null &&
+      !(row?.photoFile instanceof File) &&
+      row?.photoPreview
+    ) {
+      keep.push(row.existingId);
+      continue;
+    }
+    /* 已有證書但沒有 id（例如已啟用服務）：不重傳，後端保留原證書 */
+    if (
+      /^https?:/.test(String(row?.photoPreview ?? "")) &&
+      !(row?.photoFile instanceof File)
+    ) {
+      continue;
+    }
+    const file = await fileFromPreview(
+      row?.photoPreview,
+      `certificate_${index + 1}.jpg`,
+      row?.photoFile,
+    );
+    if (!file) continue;
+    formData.append(`certificate[${type}][]`, file);
+    formData.append(`license_name[${type}][]`, String(row?.name ?? "").trim());
+    formData.append(
+      `years_of_experience[${type}][]`,
+      String(row?.years ?? "").replace(/\D/g, ""),
+    );
+    index += 1;
+  }
+  if (!sendKeep) return;
+  if (keep.length === 0) formData.append(`certificate_keep[${type}][]`, "");
+  for (const id of keep)
+    formData.append(`certificate_keep[${type}][]`, String(id));
+}
+
+/** 寵物表單的證書：寄宿牌照 + 其他相關證書 */
+function petCertificateRows(form) {
+  const rows = [];
+  if (form.boardingLicensePreview || form.boardingLicenseFile) {
+    rows.push({
+      name: form.boardingLicenseNo,
+      photoPreview: form.boardingLicensePreview,
+      photoFile: form.boardingLicenseFile,
+      existingId: form.boardingExistingId ?? null,
+    });
+  }
+  for (const cert of form.certificates ?? []) {
+    if (cert?.photoFile || cert?.photoPreview) {
+      rows.push({ ...cert, name: cert.name || cert.license_name });
+    }
+  }
+  return rows;
 }
 
 export function dobToApiDate(dob) {
@@ -978,9 +1136,14 @@ export function validatePetApplyForm(session, form, catalog) {
     if (!String(form.boardingLicenseNo ?? "").trim()) {
       return fail(APPLY_ERRORS.boardingLicenseNo);
     }
-    const expiryCheck = validateDob(form.boardingLicenseExpiry);
-    if (!expiryCheck.ok) {
-      return fail(APPLY_ERRORS.boardingLicenseExpiry);
+    const keptExisting =
+      form.boardingExistingId != null &&
+      !(form.boardingLicenseFile instanceof File);
+    if (!(keptExisting && !String(form.boardingLicenseExpiry ?? "").trim())) {
+      const expiryCheck = validateDob(form.boardingLicenseExpiry);
+      if (!expiryCheck.ok) {
+        return fail(APPLY_ERRORS.boardingLicenseExpiry);
+      }
     }
   }
 
@@ -1082,39 +1245,38 @@ export async function submitRepairApplication({
   }
 
   const skill = buildRepairSkillJson(serviceGroups, form.services);
+  const sendKeep = hasPendingApplication(session?.profile);
   return submitApplyFormData(async (formData) => {
     formData.append("skill", skill);
     await appendApplyBasicFields(formData, session, form);
 
-    const needsCert = repairSelectionNeedsCertificate(
-      serviceGroups,
-      form.services,
+    await appendCertificatesToFormData(
+      formData,
+      form.licenses ?? [],
+      "repair",
+      sendKeep,
     );
-    const license = firstLicenseWithUpload(form.licenses);
-    if (needsCert || license?.photoPreview || license?.photoFile) {
-      const cert = await fileFromPreview(
-        license?.photoPreview,
-        "certificate.jpg",
-        license?.photoFile,
-      );
-      if (needsCert && !cert) {
-        throw new Error(APPLY_ERRORS.repairCert);
-      }
-      if (cert) {
-        formData.append("certificate", cert);
-        if (license?.name?.trim()) {
-          formData.append("license_name", license.name.trim());
-        }
-        if (license?.years?.trim()) {
-          formData.append("years_of_experience", license.years.trim());
-        }
-      }
+    if (
+      repairSelectionNeedsCertificate(serviceGroups, form.services) &&
+      !formData.has("certificate[repair][]") &&
+      !formData.has("certificate_keep[repair][]") &&
+      !existingCertificatesFor(session?.profile, 1).length
+    ) {
+      throw new Error(APPLY_ERRORS.repairCert);
     }
 
     if (form.personalIntro?.trim()) {
-      formData.append("introduction", form.personalIntro.trim());
+      formData.append(
+        "introduction",
+        JSON.stringify({ 1: form.personalIntro.trim() }),
+      );
     }
-    await appendProjectPhotosToFormData(formData, form.projectPhotos);
+    await appendProjectPhotosToFormData(
+      formData,
+      form.projectPhotos,
+      "repair",
+      sendKeep,
+    );
   });
 }
 
@@ -1129,49 +1291,40 @@ export async function submitPetApplication({ session, form, catalog }) {
   }
 
   const skill = buildPetSkillJson(catalog, form);
+  const sendKeep = hasPendingApplication(session?.profile);
   return submitApplyFormData(async (formData) => {
     formData.append("skill", skill);
     await appendApplyBasicFields(formData, session, form);
 
     const boardingSelected = form.services?.includes(catalog.boardingService);
-    if (boardingSelected && catalog.boardingNeedsCert) {
-      const cert = await fileFromPreview(
-        form.boardingLicensePreview,
-        "boarding_license.jpg",
-        form.boardingLicenseFile,
-      );
-      if (!cert) {
-        throw new Error(APPLY_ERRORS.boardingCertUpload);
-      }
-      formData.append("certificate", cert);
-      if (form.boardingLicenseNo?.trim()) {
-        formData.append("license_name", form.boardingLicenseNo.trim());
-      }
-    }
-
-    if (!formData.has("certificate")) {
-      const extraCert = form.certificates?.find(
-        (row) => row?.photoFile || row?.photoPreview,
-      );
-      if (extraCert) {
-        const cert = await fileFromPreview(
-          extraCert.photoPreview,
-          "certificate.jpg",
-          extraCert.photoFile,
-        );
-        if (cert) {
-          formData.append("certificate", cert);
-          if (extraCert.name?.trim()) {
-            formData.append("license_name", extraCert.name.trim());
-          }
-        }
-      }
+    await appendCertificatesToFormData(
+      formData,
+      petCertificateRows(form),
+      "pet",
+      sendKeep,
+    );
+    if (
+      boardingSelected &&
+      catalog.boardingNeedsCert &&
+      !formData.has("certificate[pet][]") &&
+      !formData.has("certificate_keep[pet][]") &&
+      !existingCertificatesFor(session?.profile, 2).length
+    ) {
+      throw new Error(APPLY_ERRORS.boardingCertUpload);
     }
 
     if (form.personalIntro?.trim()) {
-      formData.append("introduction", form.personalIntro.trim());
+      formData.append(
+        "introduction",
+        JSON.stringify({ 2: form.personalIntro.trim() }),
+      );
     }
-    await appendProjectPhotosToFormData(formData, form.projectPhotos);
+    await appendProjectPhotosToFormData(
+      formData,
+      form.projectPhotos,
+      "pet",
+      sendKeep,
+    );
   });
 }
 

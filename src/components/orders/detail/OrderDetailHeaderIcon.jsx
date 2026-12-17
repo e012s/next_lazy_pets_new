@@ -1,11 +1,13 @@
+import { ServiceIcon } from "@/components/orders/ServiceIcon";
 import { iconSrc } from "@/icons/sources";
 
-/** @param {{ kind: "repair" | "boarding" | "walk" | "groom" | "pet" }} props */
-export function OrderDetailHeaderIcon({ kind }) {
+/** @param {{ kind: "repair" | "boarding" | "walk" | "groom" | "pet"; serviceIcon?: string | null }} props */
+export function OrderDetailHeaderIcon({ kind, serviceIcon }) {
   if (kind === "repair") {
     return (
-      <img
-        src={iconSrc["repair-ac"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["repair-ac"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -14,8 +16,9 @@ export function OrderDetailHeaderIcon({ kind }) {
   }
   if (kind === "boarding") {
     return (
-      <img
-        src={iconSrc["pet-boarding"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["pet-boarding"]}
         alt=""
         aria-hidden
         className="inline-block size-[50px] shrink-0 object-contain"
@@ -24,8 +27,9 @@ export function OrderDetailHeaderIcon({ kind }) {
   }
   if (kind === "groom") {
     return (
-      <img
-        src={iconSrc["pet-groom"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["pet-groom"]}
         alt=""
         aria-hidden
         className="inline-block size-[50px] shrink-0 object-contain"
@@ -33,8 +37,9 @@ export function OrderDetailHeaderIcon({ kind }) {
     );
   }
   return (
-    <img
-      src={iconSrc["pet-walk"]}
+    <ServiceIcon
+      src={serviceIcon}
+      fallback={iconSrc["pet-walk"]}
       alt=""
       aria-hidden
       className="inline-block size-[50px] shrink-0 object-contain"

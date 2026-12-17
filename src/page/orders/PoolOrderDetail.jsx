@@ -9,8 +9,10 @@ import { ShellNotice } from "@/components/ShellNotice";
 import { useRepairQuote } from "@/components/repair/RepairQuoteProvider";
 import { QUOTE_SUBMITTED_EVENT } from "@/components/repair/RepairQuoteBottomSheet";
 import { OrderDetailHeaderIcon } from "@/components/orders/detail/OrderDetailHeaderIcon";
+import { retrieve_third_party_order_detail } from "@/actions/Authenticate";
 import { useAcceptOrder, useMyQuote } from "@/hooks/useOrders";
 import {
+  isRepairQuoteFull,
   pickQuote,
   quoteCustomerMessage,
   quotePriceLabel,
@@ -30,13 +32,23 @@ const chevronMotion = `transition-transform ${detailEase} motion-reduce:transiti
 export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
   const [detailsOpen, setDetailsOpen] = useState(true);
   const [justQuoted, setJustQuoted] = useState(false);
+  /* 報價成功後重新讀取的詳情 can_quote（null＝未重讀，沿用 model 的值） */
+  const [refetchedCanQuote, setRefetchedCanQuote] = useState(null);
   const { openQuote } = useRepairQuote();
   const { accept, accepting, error: acceptError, accepted, clearAccepted } = useAcceptOrder();
   const { quote: apiQuote } = useMyQuote(orderId);
   const repair = layout === "repair";
   const boarding = layout === "boarding";
   const headerKind = repair ? "repair" : boarding ? "boarding" : "walk";
-  const quoted = Boolean(model?.card?.hasQuoted) || justQuoted;
+  /* 詳情接口 can_quote（維修）／can_accept（寵物）：true 可按、false 不可按；null（詳情未載入或列表後備）沿用原本判斷 */
+  const canQuote = refetchedCanQuote ?? (typeof model?.canQuote === "boolean" ? model.canQuote : null);
+  const canAccept = typeof model?.canAccept === "boolean" ? model.canAccept : null;
+  const hasQuoted = Boolean(model?.card?.hasQuoted);
+  const quoted =
+    justQuoted || (repair && canQuote === false ? hasQuoted : canQuote === true ? false : hasQuoted);
+  const full =
+    !quoted && (repair && canQuote !== null ? canQuote === false : isRepairQuoteFull(model?.card));
+  const acceptBlocked = !repair && canAccept === false;
   const quote = pickQuote(model?.card?.raw?.my_quote, apiQuote);
 
   useEffect(() => {
@@ -49,6 +61,12 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
         id === String(model?.code ?? "")
       ) {
         setJustQuoted(true);
+        /* 報價成功後重讀詳情，更新 can_quote */
+        retrieve_third_party_order_detail({ order_id: orderId }).then((res) => {
+          const v = res?.status === true ? res.data?.can_quote : undefined;
+          if (v === true || v === 1 || v === "1") setRefetchedCanQuote(true);
+          else if (v === false || v === 0 || v === "0") setRefetchedCanQuote(false);
+        });
       }
     };
     window.addEventListener(QUOTE_SUBMITTED_EVENT, onQuoted);
@@ -63,7 +81,7 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
     <div className="space-y-3 px-5 py-4">
       <section className="px-1">
         <div className="flex gap-3">
-          <OrderDetailHeaderIcon kind={headerKind} />
+          <OrderDetailHeaderIcon kind={headerKind} serviceIcon={model.serviceIcon} />
           <div className="min-w-0 flex-1">
             <div className="flex items-start justify-between gap-2">
               <h2 className="text-[15px] font-medium text-[#4d5257]">
@@ -179,7 +197,8 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
           ) : (
             <button
               type="button"
-              className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              className={"inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" + (full ? " pointer-events-none opacity-50" : "")}
+              disabled={full}
               onClick={() => openQuote(model.card)}
             >
               確認接單
@@ -196,9 +215,9 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
                 ? accept(model.card.orderIds, model.card.kind)
                 : navigate(model.confirmHref, "replace")
             }
-            disabled={accepting}
+            disabled={accepting || acceptBlocked}
             aria-busy={accepting}
-            className="inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            className={"inline-flex h-11 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-title font-medium text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" + (acceptBlocked ? " pointer-events-none opacity-50" : "")}
           >
             確認接單
             <i className="f7-icons size-4" aria-hidden>

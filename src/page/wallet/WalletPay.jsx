@@ -1,8 +1,8 @@
 "use client";
 
 import { iconSrc } from "@/icons/sources";
-import { useState } from "react";
-import { paymentMethods } from "@/services/mock/wallet";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { retrieveThirdPartyWallet } from "@/hooks/useWallet";
 import {
   formatReceiptTime,
   thirdPartyWalletTopUp,
@@ -16,16 +16,64 @@ import { navigate } from "@/library/navigation";
 import { RegisteredData, useNeedsRegistration } from "@/components/RegisteredData";
 import { AddCreditCardSheet } from "./AddCreditCardSheet";
 
-const defaultMethodId = paymentMethods[0]?.id ?? "";
 
 export default function WalletPay({ amount = 300, bonus = 0 }) {
   const { data } = useWallet();
-  const [methods, setMethods] = useState(() => [...paymentMethods]);
-  const [method, setMethod] = useState(defaultMethodId);
+  /* 本次新增但未能保存的一次性 nonce 信用卡 */
+  const [sessionMethods, setSessionMethods] = useState([]);
+  const [method, setMethod] = useState("");
+  /* v1.12 已保存的信用卡：retrieve_third_party_wallet 的 cards[]（預設卡排前） */
+  const [savedCards, setSavedCards] = useState([]);
+  const savedMethods = savedCards.map((card) => ({
+    id: "saved-" + card.id,
+    cardId: card.id,
+    label: "信用卡",
+    detail: (card.card_type || "信用卡") + " •••• " + (card.last_4 ?? ""),
+    icon: "/icons/payment-method/credit-card.svg",
+  }));
+  const methods = [...savedMethods, ...sessionMethods.filter((item) => !savedMethods.some((s) => s.id === item.id))];
+  /* 未手動選擇時，預設選第一張（預設卡） */
+  const selectedMethod = method || methods[0]?.id || "";
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState("");
   const [addCardOpen, setAddCardOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const lockRef = useRef(false);
+  const [payReady, setPayReady] = useState(null);
+
+
+  const promoRaw = useSyncExternalStore(() => () => {}, () => {
+    try {
+      return sessionStorage.getItem("walletPromo") || "";
+    } catch {
+      return "";
+    }
+  }, () => "");
+  let promo = null;
+  try {
+    const saved = JSON.parse(promoRaw || "null");
+    if (saved?.code && Number(saved.amount) === Number(amount) && Number.isFinite(Number(saved.payAmount))) {
+      promo = { code: String(saved.code), payAmount: Number(saved.payAmount) };
+    }
+  } catch {}
+  const payAmount = promo ? promo.payAmount : amount;
+  const freeByPromo = Boolean(promo) && payAmount <= 0;
+
+  /* 需要刷卡時先確認能取得 Braintree client token；取不到就停用付款按鈕 */
+  useEffect(() => {
+    if (freeByPromo) return undefined;
+    let cancelled = false;
+    retrieveThirdPartyWallet({ withClientToken: true }).then((res) => {
+      if (cancelled) return;
+      const ok = Boolean(res.ok && res.data.clientToken);
+      if (res.ok) setSavedCards(Array.isArray(res.data.cards) ? res.data.cards : []);
+      setPayReady(ok);
+      if (!ok) setError(res.ok ? "無法取得付款設定，請稍後再試。" : res.message);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [freeByPromo]);
 
   const nextBalance = (data?.available ?? 0) + amount + bonus;
   const amountValid = !data || data.topUpOptions.includes(amount);
@@ -33,7 +81,7 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
 
   async function confirmPay() {
     if (submitting) return;
-    if (!methods.some((item) => item.id === method)) {
+    if (!freeByPromo && !methods.some((item) => item.id === selectedMethod)) {
       setError("請選擇付款方式。");
       return;
     }
@@ -45,37 +93,57 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
       setError("增值金額無效，請返回重新選擇。");
       return;
     }
-    const picked = methods.find((item) => item.id === method);
-    /* 只有帶 payment_method_nonce 的付款方式才會調用 third_party_wallet_top_up；
-       目前未接入付款網關（不載入 Braintree），所以不扣款、不顯示假的「增值成功」。 */
-    if (!picked.nonce) {
-      setError("線上付款暫未開通，未有扣款。");
-      return;
-    }
+    const picked = methods.find((item) => item.id === selectedMethod);
+    if (!freeByPromo && payReady !== true) return;
+    if (lockRef.current) return;
+    lockRef.current = true;
     setSubmitting(true);
-    const res = await thirdPartyWalletTopUp({ amount, paymentMethodNonce: picked.nonce });
+    const res = await thirdPartyWalletTopUp({
+      amount,
+      paymentMethodNonce: freeByPromo || picked?.cardId ? undefined : picked?.nonce,
+      braintreePaymentId: freeByPromo ? undefined : picked?.cardId,
+      promoCode: promo?.code,
+    });
     if (!res.ok) {
+      lockRef.current = false;
       setSubmitting(false);
+      /* 「付款方式不存在」等錯誤直接顯示 API 訊息 */
       setError(res.message);
-      /* A nonce is single-use: drop the card so the user adds it again. */
-      setMethods((current) => current.filter((item) => item.id !== picked.id));
-      setMethod(defaultMethodId);
+      /* A nonce is single-use: drop the one-time card so the user adds it again. 已保存的卡保留。 */
+      if (!freeByPromo && !picked?.cardId) {
+        setSessionMethods((current) => current.filter((item) => item.id !== picked.id));
+        setMethod("");
+      }
+      if (!freeByPromo && picked?.cardId) {
+        retrieveThirdPartyWallet({ withClientToken: true }).then((r) => {
+          if (r.ok) setSavedCards(Array.isArray(r.data.cards) ? r.data.cards : []);
+        });
+      }
       return;
     }
+    try {
+      sessionStorage.removeItem("walletPromo");
+    } catch {}
     applyWalletNumbers(res.data);
     loadWallet({ force: true });
     const query = new URLSearchParams({
       amount: String(res.data.amount),
       available: String(res.data.available),
       trxno: res.data.trxno,
-      pay: picked.detail || picked.label,
+      pay: picked?.detail || picked?.label || "",
       at: formatReceiptTime(new Date()),
     });
     navigate(`/balance/success?${query.toString()}`, "replace");
   }
 
   function handleCardAdded(next) {
-    setMethods((current) => [...current, next]);
+    if (next.cardId != null) {
+      retrieveThirdPartyWallet({ withClientToken: true }).then((r) => {
+        if (r.ok) setSavedCards(Array.isArray(r.data.cards) ? r.data.cards : []);
+      });
+    } else {
+      setSessionMethods((current) => [...current, next]);
+    }
     setMethod(next.id);
     setAddCardOpen(false);
     setError("");
@@ -102,7 +170,7 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
             <fieldset className="mt-3 space-y-3">
               <legend className="sr-only">付款方式</legend>
               {methods.map((item) => {
-                const selected = method === item.id;
+                const selected = selectedMethod === item.id;
                 return (
                   <button
                     key={item.id}
@@ -190,8 +258,8 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
 
       <footer className="mt-auto bg-[#f9fafc] px-5 pb-5 pt-2">
         {needsRegistration ? null : (
-          <button type="button" onClick={confirmPay} disabled={submitting} className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand text-[16px] font-bold text-white transition active:bg-brand-active disabled:opacity-50">
-            確認付款 {money(amount)}
+          <button type="button" onClick={confirmPay} disabled={submitting || (!freeByPromo && payReady !== true)} className="inline-flex h-12 w-full items-center justify-center rounded-xl bg-brand text-[16px] font-bold text-white transition active:bg-brand-active disabled:opacity-50">
+            確認付款 {money(payAmount)}
           </button>
         )}
       </footer>

@@ -302,12 +302,48 @@ export async function supplier_order_guest_whatsapp(form) {
   }
 }
 
-/** 文件未有師傅端詳情 API；保留給後端日後加。 */
+export async function retrieve_third_party_income(form = {}) {
+  try {
+    const res = await api.post("retrieve_third_party_income", form);
+    return res.data;
+  } catch (error) {
+    return fail(error, "載入收入失敗");
+  }
+}
+
+/** 師傅主頁：名稱、下一單、本月收入、待完成、儲值金、即將服務、待處理。 */
+export async function retrieve_third_party_main_page(form = {}) {
+  try {
+    const res = await api.post("retrieve_third_party_main_page", form);
+    return res.data;
+  } catch (error) {
+    return fail(error, "載入主頁失敗");
+  }
+}
+
 export async function retrieve_third_party_order_detail(form) {
   try {
     const res = await api.post("retrieve_third_party_order_detail", form);
     return res.data;
   } catch (error) {
     return fail(error, "載入訂單失敗");
+  }
+}
+/** v1.12 新增信用卡（保存到師傅自己的 Braintree 顧客）：`nonce`；`card_status` 選填（不傳＝備用，第一張自動預設）。 */
+export async function third_party_create_payment_method(form) {
+  try {
+    const res = await api.post("third_party_create_payment_method", form);
+    return res.data;
+  } catch (error) {
+    return fail(error, "新增信用卡失敗");
+  }
+}
+
+export async function third_party_wallet_check_promo_code(form) {
+  try {
+    const res = await api.post("third_party_wallet_check_promo_code", form);
+    return res.data;
+  } catch (error) {
+    return fail(error, "優惠碼無效");
   }
 }

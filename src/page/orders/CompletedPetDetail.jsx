@@ -53,6 +53,7 @@ export default function CompletedPetDetail({ assignment }) {
     <div className="flex flex-col gap-5 px-[15px] pt-5 pb-[30px]">
       <CompletedDetailHeader
         iconKey={headerIconKey(assignment.kind)}
+        serviceIcon={assignment.serviceIcon}
         title={assignment.title}
         code={assignment.code}
         subtitle={page.headerMeta}

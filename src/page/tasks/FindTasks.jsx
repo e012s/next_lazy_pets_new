@@ -178,77 +178,77 @@ export default function FindTasks({ initialTab = "all" }) {
             minHeight={false}
             className="min-h-[min(40vh,320px)]"
           >
-          {showRepair ? (
-            <>
-              {tab === "all" ? <h2 className="px-1 text-title font-medium">維修</h2> : null}
-              {repairPool.error ? (
-                <p className="rounded-2xl bg-white px-4 py-6 text-center text-body text-[#c0392b]">
-                  {repairPool.error}
-                </p>
-              ) : null}
-              {!repairPool.serviceOpen ? (
-                <ServiceGatePrompt
-                  message={repairPool.message || "您尚未開啟此服務"}
-                  applyHref="/apply/repair"
-                />
-              ) : repairPool.items.length === 0 && !repairPool.loading ? (
-                <p className="rounded-2xl bg-white px-4 py-10 text-center text-body font-normal text-muted">
-                  暫時沒有維修任務
-                </p>
-              ) : (
-                repairPool.items.map((job) => (
-                  <FindTaskCard key={job.id || job.orderGroupId} mode="repair" job={job} />
-                ))
-              )}
-              <InfiniteScrollSentinel
-                enabled={
-                  repairHasMore &&
-                  repairPool.items.length > 0 &&
-                  !repairPool.error
-                }
-                loading={repairPool.loading && repairPool.items.length > 0}
-                onLoadMore={() => loadMore("repair")}
-              />
-            </>
-          ) : null}
-          {showPet ? (
-            <>
-              {tab === "pet" ? <ShellNotice>{petNotice}</ShellNotice> : null}
-              {tab === "all" ? <h2 className="px-1 text-title font-medium">寵物</h2> : null}
-              {tab === "all" ? <ShellNotice>{petNotice}</ShellNotice> : null}
-              {petPool.error ? (
-                <p className="rounded-2xl bg-white px-4 py-6 text-center text-body text-[#c0392b]">
-                  {petPool.error}
-                </p>
-              ) : null}
-              {!petPool.serviceOpen ? (
-                <ServiceGatePrompt
-                  message={petPool.message || "您尚未開啟此服務"}
-                  applyHref="/apply/pet"
-                />
-              ) : petPool.items.length === 0 && !petPool.loading ? (
-                <p className="rounded-2xl bg-white px-4 py-10 text-center text-body font-normal text-muted">
-                  暫時沒有寵物任務
-                </p>
-              ) : (
-                petPool.items.map((task) => (
-                  <FindTaskCard
-                    key={task.id || task.orderGroupId}
-                    mode="pet"
-                    task={task}
-                    onAccepted={() => loadPool("pet", 1)}
+            {showRepair ? (
+              <>
+                {tab === "all" ? <h2 className="px-1 text-title font-medium">維修</h2> : null}
+                {repairPool.error ? (
+                  <p className="rounded-2xl bg-white px-4 py-6 text-center text-body text-[#c0392b]">
+                    {repairPool.error}
+                  </p>
+                ) : null}
+                {!repairPool.serviceOpen ? (
+                  <ServiceGatePrompt
+                    message={repairPool.message || "您尚未開啟此服務"}
+                    applyHref="/apply/repair"
                   />
-                ))
-              )}
-              <InfiniteScrollSentinel
-                enabled={
-                  petHasMore && petPool.items.length > 0 && !petPool.error
-                }
-                loading={petPool.loading && petPool.items.length > 0}
-                onLoadMore={() => loadMore("pet")}
-              />
-            </>
-          ) : null}
+                ) : repairPool.items.length === 0 && !repairPool.loading ? (
+                  <p className="rounded-2xl bg-white px-4 py-10 text-center text-body font-normal text-muted">
+                    暫時沒有維修任務
+                  </p>
+                ) : (
+                  repairPool.items.map((job) => (
+                    <FindTaskCard key={job.id || job.orderGroupId} mode="repair" job={job} />
+                  ))
+                )}
+                <InfiniteScrollSentinel
+                  enabled={
+                    repairHasMore &&
+                    repairPool.items.length > 0 &&
+                    !repairPool.error
+                  }
+                  loading={repairPool.loading && repairPool.items.length > 0}
+                  onLoadMore={() => loadMore("repair")}
+                />
+              </>
+            ) : null}
+            {showPet ? (
+              <>
+                {tab === "pet" ? <ShellNotice>{petNotice}</ShellNotice> : null}
+                {tab === "all" ? <h2 className="px-1 text-title font-medium">寵物</h2> : null}
+                {tab === "all" ? <ShellNotice>{petNotice}</ShellNotice> : null}
+                {petPool.error ? (
+                  <p className="rounded-2xl bg-white px-4 py-6 text-center text-body text-[#c0392b]">
+                    {petPool.error}
+                  </p>
+                ) : null}
+                {!petPool.serviceOpen ? (
+                  <ServiceGatePrompt
+                    message={petPool.message || "您尚未開啟此服務"}
+                    applyHref="/apply/pet"
+                  />
+                ) : petPool.items.length === 0 && !petPool.loading ? (
+                  <p className="rounded-2xl bg-white px-4 py-10 text-center text-body font-normal text-muted">
+                    暫時沒有寵物任務
+                  </p>
+                ) : (
+                  petPool.items.map((task) => (
+                    <FindTaskCard
+                      key={task.id || task.orderGroupId}
+                      mode="pet"
+                      task={task}
+                      onAccepted={() => loadPool("pet", 1)}
+                    />
+                  ))
+                )}
+                <InfiniteScrollSentinel
+                  enabled={
+                    petHasMore && petPool.items.length > 0 && !petPool.error
+                  }
+                  loading={petPool.loading && petPool.items.length > 0}
+                  onLoadMore={() => loadMore("pet")}
+                />
+              </>
+            ) : null}
           </PageLoading>
         </RegisteredData>
       </div>

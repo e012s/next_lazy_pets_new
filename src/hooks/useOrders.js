@@ -7,6 +7,7 @@ import {
   supplier_order_guest_whatsapp,
   retrieve_third_party_my_orders,
   retrieve_third_party_new_orders,
+  retrieve_third_party_order_detail,
   retrieve_third_party_order_reports,
   retrieve_third_party_quotes,
   third_party_start_online_order,
@@ -16,6 +17,7 @@ import {
   MY_ORDER_TAB_NO,
   formatServiceElapsed,
   mapMyOrder,
+  orderDetailToView,
   poolDetailModel,
 } from "@/services/orders";
 
@@ -43,6 +45,7 @@ const initialState = () => ({
   counts: null,
   missing: {},
   reports: {},
+  details: {},
   quotes: null,
 });
 
@@ -207,7 +210,37 @@ function ensureOrder(id) {
   });
 }
 
-/** 我的訂單其中一張（地圖／報告／日誌頁用） */
+/**
+ * 地圖／報告／日誌頁其中一張：先用 retrieve_third_party_order_detail（單張詳情）；
+ * 載入中或失敗時用我的訂單列表快取（useMyOrder）。
+ */
+export function useMyOrderDetail(orderId) {
+  const id = String(orderId ?? "").trim();
+  const list = useMyOrder(id);
+  const snap = useOrdersState();
+  useEffect(() => {
+    if (!id || state.details[id]) return;
+    once(`detail:${id}`, async () => {
+      setState({ details: { ...state.details, [id]: { order: null, loading: true, message: "" } } });
+      const res = await retrieve_third_party_order_detail({ order_id: id });
+      const ok = res?.status === true && res.data && typeof res.data === "object";
+      const view = ok ? orderDetailToView(res.data, state.byId[id]?.raw ?? null) : null;
+      setState({
+        details: {
+          ...state.details,
+          [id]: { order: view?.order ?? null, loading: false, message: ok ? "" : res?.message || "" },
+        },
+      });
+    });
+  }, [id]);
+  const api = id ? snap.details[id] : null;
+  if (api?.order) return { order: api.order, loading: false, error: "" };
+  if (list.order) return list;
+  const waiting = Boolean(id) && (!api || api.loading || list.loading);
+  return { order: null, loading: waiting, error: waiting ? "" : api?.message || list.error || NOT_FOUND };
+}
+
+/** 我的訂單其中一張（列表快取；找不到時翻我的訂單三個 tab 第 1 頁及訂單池） */
 export function useMyOrder(orderId) {
   const id = String(orderId ?? "").trim();
   const snap = useOrdersState();
@@ -219,12 +252,25 @@ export function useMyOrder(orderId) {
   return { order, loading: !order && !missing, error: missing ? NOT_FOUND : "" };
 }
 
-/** 訂單詳情：我的訂單（assigned／completed）或 訂單池（pool） */
+/** 訂單詳情：先用 retrieve_third_party_order_detail；載入中或失敗時用我的訂單／訂單池列表快取 */
 export function useOrderDetail(orderId) {
   const id = String(orderId ?? "").trim();
   const snap = useOrdersState();
+  const [detail, setDetail] = useState({ id: "", data: null, done: false, message: "" });
   useEffect(() => {
     if (id) ensureOrder(id);
+  }, [id]);
+  useEffect(() => {
+    if (!id) return undefined;
+    let cancelled = false;
+    retrieve_third_party_order_detail({ order_id: id }).then((res) => {
+      if (cancelled) return;
+      const ok = res?.status === true && res.data && typeof res.data === "object";
+      setDetail({ id, data: ok ? res.data : null, done: true, message: ok ? "" : res?.message || "" });
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [id]);
   const order = id ? snap.byId[id] : null;
   const group = id && !order ? snap.pool[id] : null;
@@ -236,8 +282,13 @@ export function useOrderDetail(orderId) {
     const layout = Number(group.service) === 1 ? "repair" : model.card.kind === "boarding" ? "boarding" : "pet";
     data = { orderId: id, phase: "pool", layout, model, group };
   }
-  const missing = !id || (!data && snap.missing[id]);
-  return { loading: !data && !missing, error: missing ? NOT_FOUND : "", data };
+  const api = detail.id === id ? detail : null;
+  if (api?.data) {
+    data = orderDetailToView(api.data, order?.raw ?? group ?? null);
+  }
+  const settled = Boolean(api?.done) && (!id || Boolean(snap.missing[id]) || Boolean(data));
+  const missing = !id || (!data && settled);
+  return { loading: !data && !missing, error: missing ? api?.message || NOT_FOUND : "", data };
 }
 
 /* ── 開始服務／報告／完成 ── */
@@ -311,14 +362,16 @@ export function useOrderReports(orderId) {
   useEffect(() => {
     if (!id || state.reports[id]) return;
     once(`reports:${id}`, async () => {
-      setState({ reports: { ...state.reports, [id]: { list: [], loading: true, error: "" } } });
+      setState({ reports: { ...state.reports, [id]: { list: [], detail: null, loading: true, error: "" } } });
       const res = await retrieve_third_party_order_reports({ order_id: id });
       const list = res?.status === true && Array.isArray(res.data?.reports) ? res.data.reports : [];
+      /* v1.9 detail：非逐晚 nightly=false；寄宿／上門過夜 nightly=true、nights[]、log_due、log_order_id */
+      const detail = res?.status === true && res.data?.detail && typeof res.data.detail === "object" ? res.data.detail : null;
       const error = res?.status === true ? "" : res?.message || "載入報告失敗";
-      setState({ reports: { ...state.reports, [id]: { list, loading: false, error } } });
+      setState({ reports: { ...state.reports, [id]: { list, detail, loading: false, error } } });
     });
   }, [id]);
-  return snap.reports[id] ?? { list: [], loading: Boolean(id), error: "" };
+  return snap.reports[id] ?? { list: [], detail: null, loading: Boolean(id), error: "" };
 }
 
 /* ── 自己的報價（retrieve_third_party_quotes） ── */

@@ -11,26 +11,3 @@ export const topUpCaptions = {
   500: "約16次",
   1000: "約33次",
 };
-
-/**
- * Payment method rows from the design (UI only; no payment gateway is loaded yet).
- */
-export const paymentMethods = [
-  {
-    id: "card",
-    label: "信用卡",
-    detail: "Visa •••• 4242",
-    icon: "/icons/payment-method/credit-card.svg",
-  }
-  // ,
-  // {
-  //   id: "fps",
-  //   label: "轉數快 FPS",
-  //   icon: "/icons/payment-method/alipay.svg",
-  // },
-  // {
-  //   id: "alipay",
-  //   label: "AlipayHK",
-  //   icon: "/icons/payment-method/fps.svg",
-  // },
-];

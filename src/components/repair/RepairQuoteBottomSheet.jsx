@@ -67,7 +67,6 @@ export function RepairQuoteBottomSheet() {
   const [sheet, setSheet] = useState(initialSheet);
   const formScrollRef = useRef(null);
 
-  /* Live pool job keeps the mock's static copy (includes / notice) where the API has none. */
   const job = quoteJob
     ? {
         includes: repairJob.includes,

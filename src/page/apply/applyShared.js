@@ -1,6 +1,5 @@
 "use client";
 
-
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useRefreshSession, useSession } from "@/context/SessionContext";
@@ -43,12 +42,18 @@ function useApplyThirdPartySkills(serviceId) {
 }
 
 /** 已申請中／已啟用 → 摘要頁；`?edit=1` 則留在表單（預填資料）。 */
-function useRedirectIfServiceAlreadyApplied(serviceId, { allowEdit = false } = {}) {
+function useRedirectIfServiceAlreadyApplied(
+  serviceId,
+  { allowEdit = false } = {},
+) {
   const session = useSession();
 
   useEffect(() => {
     if (allowEdit) return;
-    const application = serviceApplicationFromProfile(session?.profile, serviceId);
+    const application = serviceApplicationFromProfile(
+      session?.profile,
+      serviceId,
+    );
     if (application?.status === 1 || application?.status === 2) {
       navigate(`/apply/submitted?service=${serviceId}`, "replace");
     }
@@ -86,8 +91,11 @@ export function useApplyForm(config) {
   const refreshSession = useRefreshSession();
   const { global, ready: globalReady } = useThirdPartyGlobal();
   const [formBootstrapped, setFormBootstrapped] = useState(false);
-  const { ready, services: skillServices, error: skillsError } =
-    useApplyThirdPartySkills(serviceId);
+  const {
+    ready,
+    services: skillServices,
+    error: skillsError,
+  } = useApplyThirdPartySkills(serviceId);
   const regionOptions = useMemo(() => applyRegionsFromGlobal(global), [global]);
   const stepperSteps = useMemo(
     () => buildApplyFormStepperSteps(session, serviceId),
@@ -101,7 +109,8 @@ export function useApplyForm(config) {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!globalReady || !ready || !isCatalogReady(catalog) || formBootstrapped) return;
+    if (!globalReady || !ready || !isCatalogReady(catalog) || formBootstrapped)
+      return;
     let cancelled = false;
     (async () => {
       const sessionData = await refreshSession();
@@ -140,7 +149,9 @@ export function useApplyForm(config) {
   function toggleList(key, value) {
     setForm((prev) => {
       const list = prev[key];
-      const next = list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
+      const next = list.includes(value)
+        ? list.filter((item) => item !== value)
+        : [...list, value];
       return { ...prev, [key]: next };
     });
   }

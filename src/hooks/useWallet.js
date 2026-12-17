@@ -1,6 +1,9 @@
 "use client";
 
-import { retrieve_third_party_wallet, third_party_wallet_top_up } from "@/actions/Authenticate";
+import {
+  retrieve_third_party_wallet,
+  third_party_wallet_top_up,
+} from "@/actions/Authenticate";
 import { useEffect, useSyncExternalStore } from "react";
 import { useSession } from "@/context/SessionContext";
 
@@ -57,18 +60,45 @@ function recordMovement(row, type) {
   const amount = toNumber(row?.amount);
   const noBalanceChange = balanceDelta === null || balanceDelta === 0;
 
-  if (type === WALLET_RECORD_TYPE.HOLD || (balanceDelta === 0 && holdDelta > 0)) {
-    return { kind: "hold", delta: -Math.abs(holdDelta || amount), balanceDelta: 0, holdAmount: Math.abs(holdDelta || amount) };
+  if (
+    type === WALLET_RECORD_TYPE.HOLD ||
+    (balanceDelta === 0 && holdDelta > 0)
+  ) {
+    return {
+      kind: "hold",
+      delta: -Math.abs(holdDelta || amount),
+      balanceDelta: 0,
+      holdAmount: Math.abs(holdDelta || amount),
+    };
   }
-  if ((balanceDelta === 0 && holdDelta < 0) || (type === WALLET_RECORD_TYPE.RETURNED && noBalanceChange)) {
-    return { kind: "release", delta: Math.abs(holdDelta || amount), balanceDelta: 0, holdAmount: 0 };
+  if (
+    (balanceDelta === 0 && holdDelta < 0) ||
+    (type === WALLET_RECORD_TYPE.RETURNED && noBalanceChange)
+  ) {
+    return {
+      kind: "release",
+      delta: Math.abs(holdDelta || amount),
+      balanceDelta: 0,
+      holdAmount: 0,
+    };
   }
   if (balanceDelta !== null && balanceDelta !== 0) {
-    return { kind: "balance", delta: balanceDelta, balanceDelta, holdAmount: 0 };
+    return {
+      kind: "balance",
+      delta: balanceDelta,
+      balanceDelta,
+      holdAmount: 0,
+    };
   }
   /* No before/after fields: sign by type (客人已檢閱 deducts, others add). */
-  const signed = type === WALLET_RECORD_TYPE.REVIEWED ? -Math.abs(amount) : amount;
-  return { kind: "balance", delta: signed, balanceDelta: signed, holdAmount: 0 };
+  const signed =
+    type === WALLET_RECORD_TYPE.REVIEWED ? -Math.abs(amount) : amount;
+  return {
+    kind: "balance",
+    delta: signed,
+    balanceDelta: signed,
+    holdAmount: 0,
+  };
 }
 
 function normalizeRecord(row) {
@@ -93,21 +123,30 @@ function normalizeRecord(row) {
 }
 
 function normalizeWallet(data) {
-  const options = Array.isArray(data?.top_up_options) ? data.top_up_options : [];
+  const options = Array.isArray(data?.top_up_options)
+    ? data.top_up_options
+    : [];
   return {
     available: toNumber(data?.available),
     hold: toNumber(data?.hold),
     balance: toNumber(data?.balance),
     topUpOptions: options.map(toNumber).filter((n) => n > 0),
-    records: Array.isArray(data?.records) ? data.records.map(normalizeRecord) : [],
+    records: Array.isArray(data?.records)
+      ? data.records.map(normalizeRecord)
+      : [],
     currentPage: toNumber(data?.current_page) || 1,
     lastPage: toNumber(data?.last_page) || 1,
     total: toNumber(data?.total),
-    clientToken: typeof data?.client_token === "string" ? data.client_token : null,
+    clientToken:
+      typeof data?.client_token === "string" ? data.client_token : null,
+    /* v1.12 cards[]：已保存的信用卡（id、card_type、last_4、expiration_month/year、card_status） */
+    cards: Array.isArray(data?.cards) ? data.cards : [],
+    /* 收入頁顯示開關：show_income（收入 tab）、show_wallet（儲值金 tab）；沒有回傳時為 undefined */
+    showIncome: typeof data?.show_income === "boolean" ? data.show_income : undefined,
+    showWallet: typeof data?.show_wallet === "boolean" ? data.show_wallet : undefined,
   };
 }
 
-/** POST retrieve_third_party_wallet — `withClientToken` also returns the Braintree client token. */
 export async function retrieveThirdPartyWallet({
   page = 1,
   perPage = WALLET_PAGE_SIZE,
@@ -116,17 +155,25 @@ export async function retrieveThirdPartyWallet({
   const body = { page, per_page: perPage };
   if (withClientToken) body.with_client_token = 1;
   const res = await retrieve_third_party_wallet(body);
-  if (res?.status !== true) return { ok: false, message: res?.message || "載入儲值金失敗" };
+  if (res?.status !== true)
+    return { ok: false, message: res?.message || "載入儲值金失敗" };
   return { ok: true, data: normalizeWallet(res.data) };
 }
 
-/** POST third_party_wallet_top_up — `amount` must be one of `top_up_options`. */
-export async function thirdPartyWalletTopUp({ amount, paymentMethodNonce }) {
-  const res = await third_party_wallet_top_up({
-    amount,
-    payment_method_nonce: paymentMethodNonce,
-  });
-  if (res?.status !== true) return { ok: false, message: res?.message || "增值失敗" };
+export async function thirdPartyWalletTopUp({
+  amount,
+  paymentMethodNonce,
+  braintreePaymentId,
+  promoCode,
+}) {
+  const body = { amount };
+  /* 已保存的信用卡用 braintree_payment_id（不需要 nonce） */
+  if (braintreePaymentId) body.braintree_payment_id = braintreePaymentId;
+  else if (paymentMethodNonce) body.payment_method_nonce = paymentMethodNonce;
+  if (promoCode) body.promo_code = promoCode;
+  const res = await third_party_wallet_top_up(body);
+  if (res?.status !== true)
+    return { ok: false, message: res?.message || "增值失敗" };
   const data = res.data ?? {};
   return {
     ok: true,
@@ -162,9 +209,17 @@ export function topUpCaption(amount) {
 /** Local date parts from API dates (`2026-11-11 14:20:00`, `2026-11-11`, ISO, or a Date). */
 export function dateParts(value) {
   if (value === null || value === undefined || value === "") return null;
-  const match = String(value).match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+  const match = String(value).match(
+    /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/,
+  );
   if (match && !/[zZ]|[+-]\d{2}:?\d{2}$/.test(String(value))) {
-    return { y: match[1], m: match[2], d: match[3], h: match[4] ?? "00", min: match[5] ?? "00" };
+    return {
+      y: match[1],
+      m: match[2],
+      d: match[3],
+      h: match[4] ?? "00",
+      min: match[5] ?? "00",
+    };
   }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return null;
@@ -202,7 +257,10 @@ export function walletMonthLabel(records) {
 }
 
 export function isCreditRecord(row) {
-  return row.type === WALLET_RECORD_TYPE.TOP_UP || row.type === WALLET_RECORD_TYPE.ADJUSTMENT;
+  return (
+    row.type === WALLET_RECORD_TYPE.TOP_UP ||
+    row.type === WALLET_RECORD_TYPE.ADJUSTMENT
+  );
 }
 
 export function walletRecordIconKey(row) {
@@ -213,8 +271,10 @@ export function walletRecordIconKey(row) {
 
 /** Amount cell: `預留 $30.00` (hold), `+$300.00` (credit) or `-$30.00` (debit). */
 export function walletRecordAmount(row) {
-  if (row.movement === "hold") return { label: `預留 ${walletMoney(row.holdAmount)}`, tone: "hold" };
-  if (row.delta > 0) return { label: `+${walletMoney(row.delta)}`, tone: "credit" };
+  if (row.movement === "hold")
+    return { label: `預留 ${walletMoney(row.holdAmount)}`, tone: "hold" };
+  if (row.delta > 0)
+    return { label: `+${walletMoney(row.delta)}`, tone: "credit" };
   return { label: walletMoney(row.delta), tone: "debit" };
 }
 
@@ -228,7 +288,9 @@ function orderRef(row) {
 
 /** /balance row title (design: `報價費 • 冷氣清洗 • #RP31215`). */
 export function walletRecordPrimaryLine(row) {
-  return [row.typeLabel, row.remarks, orderRef(row)].filter(Boolean).join(" • ");
+  return [row.typeLabel, row.remarks, orderRef(row)]
+    .filter(Boolean)
+    .join(" • ");
 }
 
 /** Row timestamp, e.g. `10/12 14:20`. */
@@ -265,8 +327,10 @@ export function walletPeriodStats(records, now) {
   let yearCredit = 0;
   for (const row of records) {
     const key = dateSortKey(row.createdAt);
-    if (row.type === WALLET_RECORD_TYPE.REVIEWED && key.startsWith(month)) reviewedCount += 1;
-    if (row.balanceDelta > 0 && key.startsWith(year)) yearCredit += row.balanceDelta;
+    if (row.type === WALLET_RECORD_TYPE.REVIEWED && key.startsWith(month))
+      reviewedCount += 1;
+    if (row.balanceDelta > 0 && key.startsWith(year))
+      yearCredit += row.balanceDelta;
   }
   return { reviewedCount, yearCredit };
 }
@@ -311,7 +375,8 @@ const getServerSnapshot = () => EMPTY;
 export function loadWallet({ force = false } = {}) {
   if (!force) {
     if (inflight) return inflight;
-    if (state.data && Date.now() - state.fetchedAt < FRESH_MS) return Promise.resolve(state.data);
+    if (state.data && Date.now() - state.fetchedAt < FRESH_MS)
+      return Promise.resolve(state.data);
   }
   const current = ++generation;
   moreInflight = null;
@@ -341,24 +406,29 @@ export function loadMoreWallet() {
   if (!data || data.currentPage >= data.lastPage) return Promise.resolve();
   const current = generation;
   setState({ moreLoading: true, moreError: "" });
-  const request = retrieveThirdPartyWallet({ page: data.currentPage + 1 }).then((res) => {
-    if (current !== generation || !state.data) return;
-    if (!res.ok) {
-      setState({ moreLoading: false, moreError: res.message });
-      return;
-    }
-    const seen = new Set(state.data.records.map((row) => row.id));
-    setState({
-      moreLoading: false,
-      data: {
-        ...state.data,
-        records: [...state.data.records, ...res.data.records.filter((row) => !seen.has(row.id))],
-        currentPage: res.data.currentPage,
-        lastPage: res.data.lastPage,
-        total: res.data.total,
-      },
-    });
-  });
+  const request = retrieveThirdPartyWallet({ page: data.currentPage + 1 }).then(
+    (res) => {
+      if (current !== generation || !state.data) return;
+      if (!res.ok) {
+        setState({ moreLoading: false, moreError: res.message });
+        return;
+      }
+      const seen = new Set(state.data.records.map((row) => row.id));
+      setState({
+        moreLoading: false,
+        data: {
+          ...state.data,
+          records: [
+            ...state.data.records,
+            ...res.data.records.filter((row) => !seen.has(row.id)),
+          ],
+          currentPage: res.data.currentPage,
+          lastPage: res.data.lastPage,
+          total: res.data.total,
+        },
+      });
+    },
+  );
   moreInflight = request;
   request.finally(() => {
     if (moreInflight === request) moreInflight = null;
@@ -391,7 +461,11 @@ export function resetWalletCache() {
 export function useWallet({ auto = true } = {}) {
   const session = useSession();
   const authenticated = session?.authenticated === true;
-  const snapshot = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const snapshot = useSyncExternalStore(
+    subscribe,
+    getSnapshot,
+    getServerSnapshot,
+  );
 
   useEffect(() => {
     if (auto && authenticated) loadWallet();

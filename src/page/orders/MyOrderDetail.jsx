@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
+import { ServiceIcon } from "@/components/orders/ServiceIcon";
 import { getBoardingNotice } from "@/services/mock/boardingNotices";
 import { navigate } from "@/library/navigation";
 import { money, orderLogPath } from "@/services/functionService";
@@ -26,11 +27,12 @@ import {
 import { BoardingNoticeSheet } from "@/components/orders/BoardingNoticeSheet";
 import { useMyQuote, useOrderReports, useOrderServiceLive } from "@/hooks/useOrders";
 
-function HeaderIcon({ kind }) {
+function HeaderIcon({ kind, serviceIcon }) {
   if (kind === "repair") {
     return (
-      <img
-        src={iconSrc["repair-ac"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["repair-ac"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -39,8 +41,9 @@ function HeaderIcon({ kind }) {
   }
   if (kind === "boarding") {
     return (
-      <img
-        src={iconSrc["pet-boarding"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["pet-boarding"]}
         alt=""
         aria-hidden
         className="inline-block size-[50px] shrink-0 object-contain"
@@ -49,8 +52,9 @@ function HeaderIcon({ kind }) {
   }
   if (kind === "groom") {
     return (
-      <img
-        src={iconSrc["pet-groom"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["pet-groom"]}
         alt=""
         aria-hidden
         className="inline-block size-[50px] shrink-0 object-contain"
@@ -58,8 +62,9 @@ function HeaderIcon({ kind }) {
     );
   }
   return (
-    <img
-      src={iconSrc["pet-walk"]}
+    <ServiceIcon
+      src={serviceIcon}
+      fallback={iconSrc["pet-walk"]}
       alt=""
       aria-hidden
       className="inline-block size-[50px] shrink-0 object-contain"
@@ -83,7 +88,7 @@ function WalkPackageDetail({ assignment }) {
   return (
     <div className="space-y-4 px-[15px] py-4">
       <section className="flex items-start gap-3">
-        <HeaderIcon kind={assignment.kind} />
+        <HeaderIcon kind={assignment.kind} serviceIcon={assignment.serviceIcon} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-[16px] font-bold leading-snug text-[#4d5257]">
@@ -129,6 +134,11 @@ function WalkPackageDetail({ assignment }) {
         <div className="py-3">
           <InfoRow icon="pin" label="地址" value={assignment.place} />
         </div>
+        {assignment.customerNote ? (
+          <div className="py-3">
+            <InfoRow icon="plus" label="客人備註" value={assignment.customerNote} />
+          </div>
+        ) : null}
         {assignment.extras ? (
           <div className="py-3 last:pb-0">
             <InfoRow icon="plus" label="額外項目" value={assignment.extras} />
@@ -238,7 +248,7 @@ function BoardingDetail({ assignment: base }) {
   /* 每日日誌 = 自己上傳的報告（retrieve_third_party_order_reports），用 created_at 分日 */
   const reports = useOrderReports(base.id);
   const pendingToday = base.status === "in_progress" && !reports.loading;
-  const assignment = { ...base, logs: reportsToLogs(reports.list, { pendingToday }) };
+  const assignment = { ...base, logs: reportsToLogs(reports.list, { pendingToday, detail: reports.detail }) };
   const rows = assignment.detailRows ?? [];
   const fee = assignment.fee;
   const boarding = assignment.status === "in_progress";
@@ -265,7 +275,7 @@ function BoardingDetail({ assignment: base }) {
   return (
     <div className="flex flex-col gap-5 px-[15px] pt-5 pb-5">
       <section className="flex items-start gap-3">
-        <HeaderIcon kind="boarding" />
+        <HeaderIcon kind="boarding" serviceIcon={assignment.serviceIcon} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="text-[16px] font-bold leading-normal text-[#4d5257]">
             {assignment.title} · {assignment.code}
@@ -400,7 +410,7 @@ function RepairDetail({ assignment }) {
   return (
     <div className="space-y-4 px-[15px] py-4">
       <section className="flex gap-3 px-1">
-        <HeaderIcon kind="repair" />
+        <HeaderIcon kind="repair" serviceIcon={assignment.serviceIcon} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-[15px] font-medium text-[#4d5257]">
@@ -520,7 +530,7 @@ function DefaultDetail({ assignment }) {
   return (
     <div className="space-y-4 px-[15px] py-4">
       <section className="flex items-start gap-3">
-        <HeaderIcon kind={assignment.kind} />
+        <HeaderIcon kind={assignment.kind} serviceIcon={assignment.serviceIcon} />
         <div className="min-w-0 flex-1">
           <h2 className="text-[16px] font-bold leading-snug text-[#4d5257]">
             {assignment.title} · {assignment.code}
@@ -555,11 +565,16 @@ function DefaultDetail({ assignment }) {
             value={assignment.place}
           />
         </div>
+        {assignment.customerNote ? (
+          <div className="py-3">
+            <InfoRow icon="plus" label="客人備註" value={assignment.customerNote} />
+          </div>
+        ) : null}
         <div className="py-3 last:pb-0">
           <InfoRow
             icon="pay"
             label="服務酬勞"
-            value={`${assignment.payMain} · ${assignment.payNote}`}
+            value={[assignment.payMain, assignment.payNote].filter(Boolean).join(" · ")}
           />
         </div>
       </section>

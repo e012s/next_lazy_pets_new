@@ -5,7 +5,6 @@ import { useRef } from "react";
 import { InPageLoading } from "@/components/Loading";
 import {
   ApplyDobTextInput,
-  ApplyGlyph,
   ApplyHkIdSection,
   ApplyPill,
   ApplyStepper,
@@ -220,7 +219,7 @@ export default function ApplyExpertPet() {
               aria-label="上載個人相片"
             >
               <span className="flex size-full items-center justify-center rounded-full bg-[#eef0f3]">
-                <ApplyGlyph src="/icons/form-person.svg" className="size-12" />
+                <img src="/icons/form-person.svg" alt="" aria-hidden className="inline-block size-12 object-contain" />
               </span>
             </label>
           )}
@@ -229,7 +228,7 @@ export default function ApplyExpertPet() {
             aria-label="上載個人相片"
             className="absolute right-0 bottom-0 flex size-[30px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0091b2]"
           >
-            <ApplyGlyph src="/icons/camera_white.svg" />
+            <img src="/icons/camera_white.svg" alt="" aria-hidden className="inline-block object-contain" />
           </label>
         </div>
 
@@ -279,7 +278,7 @@ export default function ApplyExpertPet() {
                 onClick={() => setForm((prev) => ({ ...prev, dobCalendarOpen: !prev.dobCalendarOpen }))}
                 className="absolute top-0 right-0 z-10 flex h-12 w-14 items-center justify-center"
               >
-                <ApplyGlyph src="/icons/order-detail/calendar.svg" className="size-[19px]" />
+                <img src="/icons/order-detail/calendar.svg" alt="" aria-hidden className="inline-block size-[19px] object-contain" />
               </button>
             </span>
             {dobError ? (
@@ -428,7 +427,7 @@ export default function ApplyExpertPet() {
                 動物寄養所牌照 <span className="font-normal text-muted">(寄宿服務必須)</span>
               </h3>
               <p className="mt-2.5 flex gap-2 rounded-lg bg-brand-soft px-3.5 py-3 text-[13px] leading-[18px] text-brand">
-                <ApplyGlyph src="/icons/info.svg" className="mt-0.5 size-[15px] shrink-0" />
+                <img src="/icons/info.svg" alt="" aria-hidden className="mt-0.5 inline-block size-[15px] shrink-0 object-contain" />
                 <span>漁護署規定寵物到師傅住所收費留宿須持牌。冇牌照仍可提供上門類服務。</span>
               </p>
               <div className="mt-3 rounded-lg border border-[#c6ccd2] bg-white p-4">
@@ -546,7 +545,7 @@ export default function ApplyExpertPet() {
                         onClick={() => removeCertificate(cert.id)}
                         className="flex size-5 shrink-0 items-center justify-center"
                       >
-                        <ApplyGlyph src="/icons/form-trash.svg" className="size-[18px]" />
+                        <img src="/icons/form-trash.svg" alt="" aria-hidden className="inline-block size-[18px] object-contain" />
                       </button>
                     </div>
                   </div>
@@ -559,7 +558,7 @@ export default function ApplyExpertPet() {
             onClick={addCertificate}
             className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand bg-white text-[14px] leading-5 font-bold text-brand"
           >
-            <ApplyGlyph src="/icons/plus.svg" className="size-3.5" />
+            <img src="/icons/plus.svg" alt="" aria-hidden className="inline-block size-3.5 object-contain" />
             新增證書
           </button>
           <p className="mt-2 text-[12px] leading-[18px] text-muted">例：寵物急救證書、美容師證書</p>
@@ -628,7 +627,9 @@ export default function ApplyExpertPet() {
             className={`mr-1.5 flex size-5 items-center justify-center rounded-full${agree ? " bg-[#0091b2]" : " border border-[#b9b9b9] bg-white"}`}
             aria-label={agree ? "取消同意" : "同意條款"}
           >
-            {agree ? <ApplyGlyph src="/icons/form-check-white.svg" className="size-3.5" /> : null}
+            {agree ? (
+              <img src="/icons/form-check-white.svg" alt="" aria-hidden className="inline-block size-3.5 object-contain" />
+            ) : null}
           </button>
           <span className="text-[#797979]">我同意</span>
           <span className="text-[#0091b2]">服務條款</span>
@@ -642,7 +643,7 @@ export default function ApplyExpertPet() {
         ) : null}
         <button
           type="submit"
-          disabled={ submitting}
+          disabled={submitting}
           className="mt-4 flex h-12 w-full items-center justify-center rounded-lg bg-[#0091b2] text-[16px] font-bold text-white disabled:opacity-60"
         >
           {submitting ? "提交中…" : "提交申請"}
@@ -709,7 +710,7 @@ function CertPhoto({ cert, onFile, onRemovePhoto }) {
           className="flex h-full w-full flex-col items-center justify-center rounded-lg border border-dashed border-[#b9b9b9] bg-white"
           aria-hidden
         >
-          <ApplyGlyph src={APPLY_HK_ID_UPLOAD_ICON} className="size-[27px]" />
+          <img src={APPLY_HK_ID_UPLOAD_ICON} alt="" aria-hidden className="inline-block size-[27px] object-contain" />
         </div>
       ) : (
         <ApplyUploadPlaceholder

@@ -5,7 +5,6 @@ import { useRef } from "react";
 import { InPageLoading } from "@/components/Loading";
 import {
   ApplyDobTextInput,
-  ApplyGlyph,
   ApplyHkIdSection,
   ApplyPill,
   ApplyStepper,
@@ -209,7 +208,7 @@ export default function ApplyExpertRepair() {
             aria-label="上載個人相片"
           >
             <span className="flex size-full items-center justify-center rounded-full bg-[#eef0f3]">
-              <ApplyGlyph src="/icons/form-person.svg" className="size-12" />
+              <img src="/icons/form-person.svg" alt="" aria-hidden className="inline-block size-12 object-contain" />
             </span>
           </label>
         )}
@@ -218,7 +217,7 @@ export default function ApplyExpertRepair() {
           aria-label="上載個人相片"
           className="absolute right-0 bottom-0 flex size-[30px] cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#0091b2]"
         >
-          <ApplyGlyph src="/icons/camera_white.svg" />
+          <img src="/icons/camera_white.svg" alt="" aria-hidden className="inline-block object-contain" />
         </label>
       </div>
 
@@ -267,7 +266,7 @@ export default function ApplyExpertRepair() {
               onClick={() => setForm((prev) => ({ ...prev, dobCalendarOpen: !prev.dobCalendarOpen }))}
               className="absolute top-0 right-0 z-10 flex h-12 w-14 items-center justify-center"
             >
-              <ApplyGlyph src="/icons/order-detail/calendar.svg" className="size-[19px]" />
+              <img src="/icons/order-detail/calendar.svg" alt="" aria-hidden className="inline-block size-[19px] object-contain" />
             </button>
           </span>
           {dobError ? (
@@ -380,7 +379,7 @@ export default function ApplyExpertRepair() {
                     onClick={() => removeLicense(license.id)}
                     className="flex size-5 shrink-0 items-center justify-center"
                   >
-                    <ApplyGlyph src="/icons/form-trash.svg" className="size-[18px]" />
+                    <img src="/icons/form-trash.svg" alt="" aria-hidden className="inline-block size-[18px] object-contain" />
                   </button>
                 </div>
                 <label className="mt-2 block">
@@ -396,7 +395,7 @@ export default function ApplyExpertRepair() {
           </article>))}
         </div>
         {licenses.length < 3 ? (<button type="button" onClick={addLicense} className="mt-3 flex h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-dashed border-brand bg-white text-[14px] leading-5 font-bold text-brand">
-          <ApplyGlyph src="/icons/plus.svg" className="size-3.5" />
+          <img src="/icons/plus.svg" alt="" aria-hidden className="inline-block size-3.5 object-contain" />
           新增牌照
         </button>) : null}
       </section>
@@ -456,7 +455,9 @@ export default function ApplyExpertRepair() {
 
       <div className="flex flex-wrap items-center gap-x-1 text-[14px] leading-5">
         <button type="button" aria-pressed={agree} onClick={() => setForm((prev) => ({ ...prev, agree: !prev.agree }))} className={`mr-1.5 flex size-5 items-center justify-center rounded-full ${agree ? " bg-[#0091b2]" : " border border-[#b9b9b9] bg-white"}`} aria-label={agree ? "取消同意" : "同意條款"}>
-          {agree ? <ApplyGlyph src="/icons/form-check-white.svg" className="size-3.5" /> : null}
+          {agree ? (
+          <img src="/icons/form-check-white.svg" alt="" aria-hidden className="inline-block size-3.5 object-contain" />
+        ) : null}
         </button>
         <span className="font-normal text-muted">我同意</span>
         <span className="font-normal text-brand">服務條款</span>

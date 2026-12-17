@@ -19,10 +19,6 @@ const defaultStepperSteps = [
   { n: "3", label: "未驗證", state: "upcoming" },
 ];
 
-export function ApplyGlyph({ src, className }) {
-  return <img src={src} alt="" aria-hidden className={`inline-block object-contain ${className ?? ""}`} />;
-}
-
 export function ApplyStepper({ steps = defaultStepperSteps }) {
   return (
     <ol className="flex w-full items-start px-10 pt-6">
@@ -201,7 +197,7 @@ function ApplyIdFace({ label, previewUrl, gallerySources, galleryIndex, onFile, 
               <img src={iconSrc["close"]} alt="" aria-hidden className="inline-block object-contain size-[22px]" />
             </button>
             <span className="absolute bottom-1.5 left-1.5 inline-flex h-5 items-center gap-0.5 rounded bg-white px-1.5 text-[11px] leading-4 font-bold text-[#0091b2]">
-              <ApplyGlyph src="/icons/form-check-circle.svg" className="size-3.5" />
+              <img src="/icons/form-check-circle.svg" aria-hidden className="inline-block size-3.5 object-contain" />
               已上傳
             </span>
           </>
@@ -270,7 +266,7 @@ export function ApplyHkIdSection({
           />
         </div>
         <p className="mt-3.5 flex gap-2 text-[12px] leading-[18px] text-[#797979]">
-          <ApplyGlyph src="/icons/form-info.svg" className="mt-0.5 size-[19px] shrink-0" />
+          <img src="/icons/form-info.svg" aria-hidden className="mt-0.5 inline-block size-[19px] shrink-0 object-contain" />
           <span>請確保四角完整、字體清晰，避免反光。資料只用作身份核實，不會向客人顯示。</span>
         </p>
       </div>

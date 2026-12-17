@@ -165,10 +165,6 @@ export function orderDetailPath(orderId, { back } = {}) {
   return staticIdPath("/order-details", orderId, back ? { back } : undefined);
 }
 
-export function orderMapPath(orderId) {
-  return staticIdPath(`/orders/${STATIC_ROUTE_ID}/map`, orderId);
-}
-
 export function orderLogPath(orderId) {
   return staticIdPath(`/orders/${STATIC_ROUTE_ID}/log`, orderId);
 }

@@ -6,20 +6,21 @@ import { Screen } from "@/components/Screen";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import { useNeedsRegistration } from "@/components/RegisteredData";
 import { iconSrc } from "@/icons/sources";
-import { incomeSummary } from "@/services/mock/income";
 import { useWallet, walletMoney } from "@/hooks/useWallet";
+import { homeExpert } from "@/services/mock/home";
 import {
-  homeExpert,
-  homePending,
-  homePendingTotal,
-  homeUpcoming,
-  homeUpcomingTotal,
-} from "@/services/mock/home";
+  retrieve_third_party_income,
+  retrieve_third_party_main_page,
+} from "@/actions/Authenticate";
+import { mapMyOrder } from "@/services/orders";
+import { useSession } from "@/context/SessionContext";
+import { useOrderServiceLive } from "@/hooks/useOrders";
 import { navigate } from "@/library/navigation";
 import { orderDetailPath } from "@/services/functionService";
 import { primeSessionCache } from "@/context/SessionContext";
 import { logout } from "@/actions/Authenticate";
 import { BottomNav } from "@/components/BottomNav";
+import { ServiceIcon } from "@/components/orders/ServiceIcon";
 
 const NEARBY_NEW_TASKS = 12;
 
@@ -29,7 +30,7 @@ function greetingForHour(hour) {
   return "晚安";
 }
 
-function PendingIcon({ kind }) {
+function PendingIcon({ kind, serviceIcon }) {
   const src =
     kind === "calendar"
       ? "/icons/order-detail/calendar_blue.svg"
@@ -37,15 +38,16 @@ function PendingIcon({ kind }) {
         ? "/icons/order-detail/doc_blue.svg"
         : "/icons/order-detail/chat_blue.svg"
   return (
-    <img src={src} alt="" aria-hidden className="block size-5 object-contain" />
+    <ServiceIcon src={serviceIcon} fallback={src} alt="" aria-hidden className="block size-5 object-contain" />
   );
 }
 
-function KindIcon({ kind }) {
+function KindIcon({ kind, serviceIcon }) {
   if (kind === "ac") {
     return (
-      <img
-        src={iconSrc["repair-ac"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["repair-ac"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -54,8 +56,9 @@ function KindIcon({ kind }) {
   }
   if (kind === "boarding") {
     return (
-      <img
-        src={iconSrc["pet-boarding"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["pet-boarding"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -64,8 +67,9 @@ function KindIcon({ kind }) {
   }
   if (kind === "groom") {
     return (
-      <img
-        src={iconSrc["pet-groom"]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc["pet-groom"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -73,13 +77,63 @@ function KindIcon({ kind }) {
     );
   }
   return (
-    <img
-      src={iconSrc["pet-walk"]}
+    <ServiceIcon
+      src={serviceIcon}
+      fallback={iconSrc["pet-walk"]}
       alt=""
       aria-hidden
       className="inline-block size-12 shrink-0 object-contain"
     />
   );
+}
+
+function toAmount(value) {
+  const n = Number(String(value ?? "").replace(/,/g, ""));
+  return Number.isFinite(n) ? n : 0;
+}
+
+const pad2 = (n) => String(n).padStart(2, "0");
+
+/** main_page upcoming[]（欄位同我的訂單）→ 主頁「即將服務」卡片 */
+function homeUpcomingFromMain(list) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+  return (Array.isArray(list) ? list : []).map((o) => {
+    const m = mapMyOrder(o, "upcoming");
+    const date = String(o.service_date ?? "").trim().replaceAll("/", "-");
+    const weekday = String(o.service_day ?? "").trim();
+    let time = m.schedule.startsWith(date) && date ? m.schedule.slice(date.length).trim() : m.schedule;
+    /* schedule 已含 service_day，前面又會加「今日／星期X」，避免重複 */
+    if (weekday && time.startsWith(weekday)) time = time.slice(weekday.length).trim();
+    const day = date === today ? "今日" : String(o.service_day ?? "").trim() || date;
+    return {
+      id: m.id,
+      orderId: m.id,
+      status: m.status,
+      kind: m.kind,
+      serviceIcon: m.serviceIcon ?? null,
+      schedule: [day, time].filter(Boolean).join(" "),
+      badge: m.badge,
+      title: m.title,
+      subtitle: [m.subtitle, m.code].filter(Boolean).join(" · "),
+      place: m.place,
+      contactPhone: m.contactPhone,
+      detailLabel: "查看訂單詳情",
+      serviceStartedAtMs: m.serviceStartedAtMs,
+    };
+  });
+}
+
+/** main_page pending[]（目前只有 daily_log）→ 主頁「待處理」列 */
+function homePendingFromMain(list) {
+  return (Array.isArray(list) ? list : []).map((p, i) => ({
+    id: `${p.type ?? "pending"}-${p.order_id ?? i}`,
+    orderId: String(p.order_id ?? ""),
+    icon: "log",
+    serviceIcon: String(p.service_icon ?? "").trim() || null,
+    title: String(p.title ?? "").trim() || "今日日誌未更新",
+    detail: [p.group_title, p.pet_name].map((v) => String(v ?? "").trim()).filter(Boolean).join(" · "),
+  }));
 }
 
 function money(n) {
@@ -207,6 +261,34 @@ export default function HomeScreen() {
   const [accepting, setAccepting] = useState(homeExpert.acceptingOrders);
   const [registerOpen, setRegisterOpen] = useState(false);
   const walletAvailable = useWallet().data?.available ?? 0;
+  const session = useSession();
+  const { apply: applyService } = useOrderServiceLive();
+  /* 名稱：retrieve_third_party_user_profile 的 user.name（session.profile） */
+  const displayName = String(session?.profile?.name ?? "").trim();
+  const [income, setIncome] = useState(null);
+  const [main, setMain] = useState(null);
+  const [mainLoaded, setMainLoaded] = useState(false);
+
+  useEffect(() => {
+    if (needsRegistration) return undefined;
+    let cancelled = false;
+    /* 本月收入／待完成：retrieve_third_party_income 的 completed_amount、pending_amount（預設當月） */
+    retrieve_third_party_income().then((res) => {
+      if (!cancelled && res?.status === true && res.data) setIncome(res.data);
+    });
+    /* 下一單、即將服務、待處理：retrieve_third_party_main_page */
+    retrieve_third_party_main_page().then((res) => {
+      if (cancelled) return;
+      if (res?.status === true && res.data) setMain(res.data);
+      setMainLoaded(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsRegistration]);
+
+  const upcoming = useMemo(() => homeUpcomingFromMain(main?.upcoming), [main]);
+  const pendingItems = useMemo(() => homePendingFromMain(main?.pending), [main]);
 
   useEffect(() => {
     if (!needsRegistration) return undefined;
@@ -215,10 +297,15 @@ export default function HomeScreen() {
   }, [needsRegistration]);
 
   const greeting = useMemo(() => greetingForHour(new Date().getHours()), []);
-  const nextShort = homeUpcoming[0]
-    ? homeUpcoming[0].schedule.includes("今日")
-      ? `今日 ${homeUpcoming[0].schedule.match(/\d{2}:\d{2}/)?.[0] ?? ""}`.trim()
-      : homeUpcoming[0].schedule
+  const next = main?.next_order;
+  const nextShort = next
+    ? [
+        String(next.service_date ?? "").trim().replaceAll("/", "-") ===
+        `${new Date().getFullYear()}-${pad2(new Date().getMonth() + 1)}-${pad2(new Date().getDate())}`
+          ? "今日"
+          : next.service_day,
+        String(next.service_time ?? "").slice(0, 5),
+      ].map((v) => String(v ?? "").trim()).filter(Boolean).join(" ") || "暫無"
     : "暫無";
 
   return (
@@ -232,7 +319,7 @@ export default function HomeScreen() {
           <>
             <StatusCard
               greeting={greeting}
-              displayName={homeExpert.displayName}
+              displayName={displayName}
               statusLine="暫時未有服務"
               accepting={accepting}
               onToggleAccepting={() => setAccepting((v) => !v)}
@@ -249,41 +336,42 @@ export default function HomeScreen() {
           <>
             <StatusCard
               greeting={greeting}
-              displayName={homeExpert.displayName}
+              displayName={displayName}
               statusLine={`下一單：${nextShort}`}
               accepting={accepting}
               onToggleAccepting={() => setAccepting((v) => !v)}
-              monthIncome={incomeSummary.payout}
-              pending={incomeSummary.pending}
+              monthIncome={toAmount(income?.completed_amount)}
+              pending={toAmount(income?.pending_amount)}
               balance={walletAvailable}
             />
 
+            {mainLoaded && pendingItems.length === 0 ? null : (
             <section>
               <div className="mb-2.5 flex items-center justify-between gap-2">
                 <h3 className="text-[16px] font-bold">
-                  待處理 · {homePending.length}
+                  待處理 · {main?.pending_total ?? pendingItems.length}
                 </h3>
                 <button
                   type="button"
                   onClick={() => navigate("/orders")}
                   className="inline-flex items-center gap-1 text-[13px] font-medium text-brand"
                 >
-                  <span>全部 ({homePendingTotal})</span>
+                  <span>全部 ({main?.pending_total ?? pendingItems.length})</span>
                   <i className="f7-icons size-4 shrink-0 font-bold" aria-hidden>
                     chevron_right
                   </i>
                 </button>
               </div>
               <div className="overflow-hidden rounded-xl border border-[#dfe3e6] bg-white">
-                {homePending.map((item, index) => (
+                {pendingItems.map((item, index) => (
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => navigate(orderDetailPath(item.orderId, { back: "/orders" }))}
+                    onClick={() => navigate(orderDetailPath(item.orderId, { back: "/" }))}
                     className={`flex w-full items-center gap-3 px-3 py-3 text-left${index > 0 ? " border-t border-[#eef1f4]" : ""}`}
                   >
                     <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#dff3f8]">
-                      <PendingIcon kind={item.icon} />
+                      <PendingIcon kind={item.icon} serviceIcon={item.serviceIcon} />
                     </span>
                     <span className="min-w-0 flex-1 py-0.5">
                       <span className="block truncate text-[15px] font-bold leading-5">
@@ -299,17 +387,13 @@ export default function HomeScreen() {
                       ) : (
                         <span className="size-2 shrink-0" aria-hidden />
                       )}
-                      <img
-                        src={iconSrc["chevron"]}
-                        alt=""
-                        aria-hidden
-                        className="inline-block size-3.5 shrink-0 object-contain"
-                      />
+                      <img src={iconSrc["chevron"]} aria-hidden className="inline-block size-3.5 shrink-0 object-contain" />
                     </span>
                   </button>
                 ))}
               </div>
             </section>
+            )}
 
             <section>
               <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -319,14 +403,18 @@ export default function HomeScreen() {
                   onClick={() => navigate("/orders")}
                   className="inline-flex items-center gap-1 text-[13px] font-medium text-brand"
                 >
-                  <span>全部訂單 ({homeUpcomingTotal})</span>
+                  <span>全部訂單 ({main?.upcoming_total ?? upcoming.length})</span>
                   <i className="f7-icons size-4 shrink-0 font-bold" aria-hidden>
                     chevron_right
                   </i>
                 </button>
               </div>
+              {mainLoaded && upcoming.length === 0 ? (
+                <p className="py-8 text-center text-sm text-[#797979]">暫時未有訂單</p>
+              ) : (
               <div className="space-y-3">
-                {homeUpcoming.map((order) => {
+                {upcoming.map((item) => {
+                  const order = applyService(item);
                   const live = order.status === "in_progress";
                   return (
                     <article
@@ -347,7 +435,7 @@ export default function HomeScreen() {
                         </span>
                       </div>
                       <div className="mt-3 flex items-center gap-3">
-                        <KindIcon kind={order.kind} />
+                        <KindIcon kind={order.kind} serviceIcon={order.serviceIcon} />
                         <div className="min-w-0 flex-1">
                           <h4 className="text-[17px] font-bold leading-6">
                             {order.title}
@@ -368,7 +456,7 @@ export default function HomeScreen() {
                         <button
                           type="button"
                           className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-brand px-3 text-[14px] font-medium text-white transition active:bg-brand-active"
-                          onClick={() => navigate(orderDetailPath(order.orderId, { back: "/orders" }))}
+                          onClick={() => navigate(orderDetailPath(order.orderId, { back: "/" }))}
                         >
                           {order.detailLabel}
                         </button>
@@ -377,6 +465,7 @@ export default function HomeScreen() {
                   );
                 })}
               </div>
+              )}
             </section>
           </>
         )}

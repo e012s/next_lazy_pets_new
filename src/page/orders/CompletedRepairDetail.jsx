@@ -17,6 +17,7 @@ export default function CompletedRepairDetail({ assignment }) {
     <div className="flex flex-col gap-5 px-[15px] pt-5 pb-[30px]">
       <CompletedDetailHeader
         iconKey={assignment.listIcon ?? "repair-ac"}
+        serviceIcon={assignment.serviceIcon}
         iconSize={60}
         title={assignment.title}
         code={assignment.code}

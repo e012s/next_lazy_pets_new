@@ -271,6 +271,7 @@ export default function ApplySubmitted() {
     : null;
   const editHref = summary?.kind === "pet" ? "/apply/pet" : "/apply/repair";
   const headline = summary?.message?.trim() || "申請已提交";
+  const serviceEnabled = summary?.statusName === "啟用";
 
   return (
     <div className="bg-[#f9fafc] px-[15px] pb-10">
@@ -286,9 +287,11 @@ export default function ApplySubmitted() {
           />
         </div>
         <h2 className="mt-5 text-[20px] leading-7 font-bold">{headline}</h2>
-        <p className="mx-auto mt-2 max-w-[320px] text-[14px] leading-5 font-normal text-muted">
-          我們會於 1–2 個工作天內完成審批，結果會以短訊及 App 通知你。
-        </p>
+        {serviceEnabled ? null : (
+          <p className="mx-auto mt-2 max-w-[320px] text-[14px] leading-5 font-normal text-muted">
+            我們會於 1–2 個工作天內完成審批，結果會以短訊及 App 通知你。
+          </p>
+        )}
       </div>
 
       <div className="mt-6 rounded-lg border border-[#c6ccd2] bg-white px-4 py-1">
@@ -310,9 +313,11 @@ export default function ApplySubmitted() {
           修改申請
         </button>
       ) : null}
-      <p className="mt-4 text-center text-[12px] leading-[18px] font-normal text-muted">
-        修改後需重新審批，通常 1–2 個工作天
-      </p>
+      {!serviceEnabled ? (
+        <p className="mt-4 text-center text-[12px] leading-[18px] font-normal text-muted">
+          修改後需重新審批，通常 1-2 個工作天
+        </p>
+      ) : null}
     </div>
   );
 }

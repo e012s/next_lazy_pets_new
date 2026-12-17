@@ -41,7 +41,6 @@ function CalendarFixedPopover({ open, anchorRef, onClose, children }) {
     };
   }, [open, anchorRef]);
 
-  // No full-screen backdrop: it blocked scrolling the quote sheet under the modal.
   useEffect(() => {
     if (!open) return;
     function onPointerDown(event) {

@@ -3,13 +3,13 @@
 import { InPageLoading } from "@/components/Loading";
 import { Screen } from "@/components/Screen";
 import { petName } from "@/services/orders";
-import { submitMyOrderReport, useMyOrder, useOrderReports } from "@/hooks/useOrders";
+import { submitMyOrderReport, useMyOrderDetail, useOrderReports } from "@/hooks/useOrders";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import ServiceReport from "@/components/ServiceReport";
 
 /** 標題跟原版一樣：「今日日誌 · 波波寄宿」 */
 export function OrderDailyLogScreen({ id }) {
-  const { order } = useMyOrder(id);
+  const { order } = useMyOrderDetail(id);
   const name = order?.kind === "boarding" ? petName(order) : "";
   return (
     <Screen title={name ? `今日日誌 · ${name}寄宿` : "今日日誌"} backHref="/orders" showMenu flat>
@@ -20,7 +20,7 @@ export function OrderDailyLogScreen({ id }) {
 
 /** 寄宿 更新日誌：每次發送 = 一筆報告（store_order_report），不會完成訂單 */
 export default function OrderDailyLog({ id }) {
-  const { order: assignment, loading, error } = useMyOrder(id);
+  const { order: assignment, loading, error } = useMyOrderDetail(id);
   const reports = useOrderReports(id);
   const needsRegistration = useNeedsRegistration();
   if (needsRegistration) {
@@ -37,8 +37,13 @@ export default function OrderDailyLog({ id }) {
     return <p className="px-4 py-8 text-sm text-[#797979]">{error || "找不到這張寄宿訂單。"}</p>;
   }
   const today = new Date().toISOString().slice(0, 10);
-  const updatedToday = reports.list.some((r) => String(r.created_at ?? "").startsWith(today));
-  const log = { pending: !updatedToday, ...assignment.dailyLog };
+  const updatedToday = reports.list.some((r) => !r.withdrawn && String(r.created_at ?? "").startsWith(today));
+  /* 寄宿：API detail 有 log_due 就跟它（今日日誌是否待更新），否則沿用上面的判斷 */
+  const logDue = reports.detail?.log_due;
+  const pending = logDue === true || logDue === 1 ? true : logDue === false || logDue === 0 ? false : !updatedToday;
+  const log = { pending, ...assignment.dailyLog };
+  /* 寄宿：日誌要發到今日那一晚（detail.log_order_id），沒有就用本頁訂單 */
+  const logOrderId = reports.detail?.log_order_id ?? assignment.id;
   return (
     <ServiceReport
       variant="pet"
@@ -71,7 +76,7 @@ export default function OrderDailyLog({ id }) {
         </>
       }
       backHref="/orders"
-      onSubmit={(payload) => submitMyOrderReport(assignment.id, payload)}
+      onSubmit={(payload) => submitMyOrderReport(logOrderId, payload)}
     />
   );
 }

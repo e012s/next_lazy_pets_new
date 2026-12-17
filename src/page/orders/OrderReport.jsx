@@ -8,21 +8,22 @@ import { petReportFields, petShortTitle, repairReportFields, reportScreenTitle }
 import {
   completeMyOrder,
   submitMyOrderReport,
-  useMyOrder,
+  useMyOrderDetail,
   useOrderReports,
   useOrderServiceLive,
 } from "@/hooks/useOrders";
 
 /** 提交報告 = 上傳報告（store_order_report）→ 完成服務（complete_online_order） */
-async function reportAndComplete(orderId, payload) {
+async function reportAndComplete(orderId, payload, logsComplete) {
   const res = await submitMyOrderReport(orderId, payload);
   if (res?.status !== true) return res;
+  if (logsComplete === false) return { status: false, message: "請先更新每日日誌" };
   return completeMyOrder(orderId);
 }
 
 /** 標題跟原版一樣：「今日服務 ・ 豆豆散步」／「今日服務 ・ 冷氣維修」 */
 export function OrderReportScreen({ id }) {
-  const { order } = useMyOrder(id);
+  const { order } = useMyOrderDetail(id);
   const short = order ? (order.kind === "repair" ? order.title : petShortTitle(order)) : "";
   return (
     <Screen title={reportScreenTitle(short)} showMenu flat>
@@ -34,7 +35,7 @@ export function OrderReportScreen({ id }) {
 export default function OrderReport({ id }) {
   const { apply: applyService } = useOrderServiceLive();
   const needsRegistration = useNeedsRegistration();
-  const { order, loading, error } = useMyOrder(id);
+  const { order, loading, error } = useMyOrderDetail(id);
   const done = order?.status === "done";
   const reports = useOrderReports(done ? id : "");
 
@@ -55,7 +56,7 @@ export default function OrderReport({ id }) {
   const assignment = applyService(order);
   const photos = reports.list.flatMap((r) => r.photos ?? []);
   const live = {
-    onSubmit: (payload) => reportAndComplete(assignment.id, payload),
+    onSubmit: (payload) => reportAndComplete(assignment.id, payload, assignment.logsComplete),
     initialPhotoUrls: done && photos.length ? photos : undefined,
   };
   const key = done ? `done-${photos.length}` : "edit";

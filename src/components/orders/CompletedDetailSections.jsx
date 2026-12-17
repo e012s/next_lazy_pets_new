@@ -1,5 +1,6 @@
 "use client";
 
+import { ServiceIcon } from "@/components/orders/ServiceIcon";
 import { useState } from "react";
 import { iconSrc } from "@/icons/sources";
 import { ReviewStarRow } from "@/components/orders/ReviewStars";
@@ -42,11 +43,12 @@ export function PhotoPlaceholder({ className = "", label = "相片" }) {
   );
 }
 
-export function CompletedDetailHeader({ iconKey, iconSize = 50, title, code, subtitle, badge = "已完成" }) {
+export function CompletedDetailHeader({ iconKey, serviceIcon, iconSize = 50, title, code, subtitle, badge = "已完成" }) {
   return (
     <section className="flex items-start gap-3">
-      <img
-        src={iconSrc[iconKey]}
+      <ServiceIcon
+        src={serviceIcon}
+        fallback={iconSrc[iconKey]}
         alt=""
         aria-hidden
         className={`inline-block shrink-0 object-contain ${iconSize === 60 ? "size-[60px]" : "size-[50px]"}`}
