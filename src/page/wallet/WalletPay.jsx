@@ -15,7 +15,17 @@ import { money } from "@/services/functionService";
 import { navigate } from "@/library/navigation";
 import { RegisteredData, useNeedsRegistration } from "@/components/RegisteredData";
 import { AddCreditCardSheet } from "./AddCreditCardSheet";
+import ConfirmDialog from "@/components/ConfirmDialog";
+import { third_party_update_payment_method } from "@/actions/Authenticate";
+import appConfig from "../../../appconfig.json";
 
+/* appconfig.enableCardManagement：刪除／設為預設信用卡，待顧客確認，預設關閉 */
+const enableCardManagement = appConfig.enableCardManagement === true;
+
+
+const isDefaultCard = (card) => Number(card.card_status) === 1;
+/** 預設卡排前（同 API） */
+const sortCards = (cards) => [...cards].sort((a, b) => Number(isDefaultCard(b)) - Number(isDefaultCard(a)));
 
 export default function WalletPay({ amount = 300, bonus = 0 }) {
   const { data } = useWallet();
@@ -24,9 +34,13 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
   const [method, setMethod] = useState("");
   /* v1.12 已保存的信用卡：retrieve_third_party_wallet 的 cards[]（預設卡排前） */
   const [savedCards, setSavedCards] = useState([]);
+  const [deleteCardId, setDeleteCardId] = useState(null);
+  const [cardBusy, setCardBusy] = useState(false);
+  const [cardError, setCardError] = useState("");
   const savedMethods = savedCards.map((card) => ({
     id: "saved-" + card.id,
     cardId: card.id,
+    isDefault: isDefaultCard(card),
     label: "信用卡",
     detail: (card.card_type || "信用卡") + " •••• " + (card.last_4 ?? ""),
     icon: "/icons/payment-method/credit-card.svg",
@@ -136,6 +150,23 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
     navigate(`/balance/success?${query.toString()}`, "replace");
   }
 
+  async function updateCard(cardId, deleteCard) {
+    if (!enableCardManagement || cardBusy) return;
+    setCardBusy(true);
+    setCardError("");
+    const res = await third_party_update_payment_method(
+      deleteCard ? { card_id: cardId, is_delete_card: 1 } : { card_id: cardId, card_status: 1 },
+    );
+    if (res?.status === true) {
+      setSavedCards(sortCards(Array.isArray(res.data?.cards) ? res.data.cards : []));
+      if (deleteCard && selectedMethod === "saved-" + cardId) setMethod("");
+    } else {
+      setCardError(res?.message || "更新失敗");
+    }
+    setCardBusy(false);
+    setDeleteCardId(null);
+  }
+
   function handleCardAdded(next) {
     if (next.cardId != null) {
       retrieveThirdPartyWallet({ withClientToken: true }).then((r) => {
@@ -171,19 +202,25 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
               <legend className="sr-only">付款方式</legend>
               {methods.map((item) => {
                 const selected = selectedMethod === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => {
-                      setMethod(item.id);
-                      setError("");
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-2xl border bg-white px-4 py-3.5 text-left transition${selected
-                        ? " border-2 border-brand px-[15px] py-[13px]"
-                        : " border-[#e6e9ee]"}`}
+                const saved = item.cardId != null;
+                const select = () => {
+                  setMethod(item.id);
+                  setError("");
+                };
+                const radio = (
+                  <span
+                    className={"inline-flex size-5 shrink-0 items-center justify-center rounded-full border" + (selected
+                        ? " border-brand bg-brand text-white"
+                        : " border-[#cfd5dc] bg-white")}
+                    aria-hidden
                   >
+                    {selected ? (
+                      <i className="f7-icons size-3 font-bold text-white" aria-hidden>checkmark</i>
+                    ) : null}
+                  </span>
+                );
+                const info = (
+                  <>
                     <img
                       src={item.icon}
                       alt=""
@@ -193,6 +230,11 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
                     <span className="min-w-0 flex-1">
                       <span className="block text-[15px] font-medium text-[#4d5257]">
                         {item.label}
+                        {enableCardManagement && item.isDefault ? (
+                          <span className="ml-2 inline-flex rounded-full bg-brand-soft px-2 py-0.5 align-middle text-[11px] font-medium text-brand">
+                            預設
+                          </span>
+                        ) : null}
                       </span>
                       {item.detail ? (
                         <span className="mt-0.5 block text-[13px] text-[#797979]">
@@ -200,17 +242,57 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
                         </span>
                       ) : null}
                     </span>
-                    <span
-                      className={`inline-flex size-5 shrink-0 items-center justify-center rounded-full border${selected
-                          ? " border-brand bg-brand text-white"
-                          : " border-[#cfd5dc] bg-white"}`}
-                      aria-hidden
+                  </>
+                );
+                const cardClass = "rounded-2xl border bg-white transition" + (selected
+                    ? " border-2 border-brand"
+                    : " border-[#e6e9ee]");
+                if (!saved || !enableCardManagement) {
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={select}
+                      className={"flex w-full items-center gap-3 px-4 py-3.5 text-left " + cardClass + (selected ? " px-[15px] py-[13px]" : "")}
                     >
-                      {selected ? (
-                        <i className="f7-icons size-3 font-bold text-white" aria-hidden>checkmark</i>
-                      ) : null}
-                    </span>
-                  </button>
+                      {info}
+                      {radio}
+                    </button>
+                  );
+                }
+                return (
+                  <div key={item.id} className={cardClass}>
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={select}
+                      className={"flex w-full items-center gap-3 px-4 pb-2 pt-3.5 text-left" + (selected ? " px-[15px] pt-[13px]" : "")}
+                    >
+                      {info}
+                      {radio}
+                    </button>
+                    <div className="flex items-center justify-end gap-4 border-t border-[#eef0f3] px-4 py-2 text-[13px] font-medium">
+                      {item.isDefault ? null : (
+                        <button
+                          type="button"
+                          disabled={cardBusy}
+                          onClick={() => updateCard(item.cardId, false)}
+                          className="text-brand disabled:opacity-50"
+                        >
+                          設為預設
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={cardBusy}
+                        onClick={() => setDeleteCardId(item.cardId)}
+                        className="text-[#d95959] disabled:opacity-50"
+                      >
+                        刪除
+                      </button>
+                    </div>
+                  </div>
                 );
               })}
             </fieldset>
@@ -247,6 +329,11 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
               </span>
             </label>
 
+            {cardError ? (
+              <p role="alert" className="mt-3 text-sm text-[#d95959]">
+                {cardError}
+              </p>
+            ) : null}
             {error ? (
               <p role="alert" className="mt-3 text-sm text-[#d95959]">
                 {error}
@@ -263,6 +350,15 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
           </button>
         )}
       </footer>
+      <ConfirmDialog
+        open={enableCardManagement && deleteCardId != null}
+        title="確定刪除這張信用卡？"
+        description="刪除後將無法再用這張卡付款。"
+        confirmLabel="確定刪除"
+        busy={cardBusy}
+        onCancel={() => setDeleteCardId(null)}
+        onConfirm={() => updateCard(deleteCardId, true)}
+      />
       {addCardOpen ? (
         <AddCreditCardSheet
           onClose={() => setAddCardOpen(false)}

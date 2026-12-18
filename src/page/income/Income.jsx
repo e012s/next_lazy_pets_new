@@ -3,7 +3,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { iconSrc } from "@/icons/sources";
 import { navigate } from "@/library/navigation";
 import { money, orderDetailPath } from "@/services/functionService";
 import { ServiceIcon } from "@/components/orders/ServiceIcon";
@@ -19,7 +18,6 @@ import {
   normalizeHistoryFilter,
 } from "@/services/mock/income";
 import {
-  isCreditRecord,
   QUOTE_FEE,
   walletMonthLabel,
   walletQuoteEstimate,
@@ -151,49 +149,14 @@ function TextLink({ children, onClick }) {
 }
 
 function WalletRowIcon({ row }) {
-  if (isCreditRecord(row)) {
-    return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ccf5ff]">
-        <img src={iconSrc["plus"]} alt="" aria-hidden className="size-4 object-contain" />
-      </span>
-    );
-  }
   return (
-    <img
-      src={iconSrc["repair-ac"]}
-      alt=""
-      aria-hidden
+    <ServiceIcon
+      src={row?.serviceIcon}
       className="size-10 shrink-0 object-contain"
     />
   );
 }
 
-function HistoryRowIcon({ icon }) {
-  if (icon === "doc") {
-    return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f4f6f7]">
-        <img src={iconSrc["income-doc"]} alt="" aria-hidden className="size-5 object-contain" />
-      </span>
-    );
-  }
-  if (icon === "topup") {
-    return (
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ccf5ff]">
-        <img src={iconSrc["plus"]} alt="" aria-hidden className="size-4 object-contain" />
-      </span>
-    );
-  }
-  return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ccf5ff]">
-      <img
-        src="/icons/bottom-menu/income_blue.svg"
-        alt=""
-        aria-hidden
-        className="size-5 object-contain"
-      />
-    </span>
-  );
-}
 
 /** 收入 tab 頂部匯總：retrieve_third_party_income（預設當月）。 */
 function useIncomeSummary(enabled = true) {
@@ -214,13 +177,6 @@ function useIncomeSummary(enabled = true) {
   return { ...state, reload };
 }
 
-/** 收入 tab 明細圖標：API 沒有 service_icon 時，按項目名稱用原本的本地寵物圖標。 */
-function incomeOrderIconFallback(order) {
-  const text = [order?.group_title, order?.item, order?.service_name].map((v) => String(v ?? "")).join(" ");
-  if (/寄養|寄宿/.test(text)) return iconSrc["pet-boarding"];
-  if (/美容/.test(text)) return iconSrc["pet-groom"];
-  return iconSrc["pet-walk"];
-}
 
 /** 明細標題：項目 + 寵物名，例如「散步 60分 • 多多」。 */
 function incomeDetailTitle(order) {
@@ -254,7 +210,6 @@ function IncomeDetailRow({ order }) {
     >
       <ServiceIcon
         src={order?.service_icon}
-        fallback={incomeOrderIconFallback(order)}
         className="size-12 shrink-0 object-contain"
       />
       <span className="min-w-0 flex-1">
@@ -625,7 +580,9 @@ function IncomeHistoryRow({ order }) {
   const pending = order?.status === "pending";
   return (
     <div className="flex items-center gap-3 py-3">
-      <HistoryRowIcon icon="income" />
+      <span className="flex size-10 shrink-0 items-center justify-center">
+        <ServiceIcon src={order?.service_icon} className="size-10 object-contain" />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-[#4d5257]">{incomeOrderTitle(order)}</span>
         <span className="mt-0.5 block text-[12px] text-[#797979]">
@@ -657,7 +614,9 @@ function HistoryRow({ entry }) {
   const record = entry.record;
   return (
     <div className="flex items-center gap-3 py-3">
-      <HistoryRowIcon icon={isCreditRecord(record) ? "topup" : "doc"} />
+      <span className="flex size-10 shrink-0 items-center justify-center">
+        <ServiceIcon src={record.serviceIcon} className="size-10 object-contain" />
+      </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-bold text-[#4d5257]">{walletRecordTitle(record)}</span>
         <span className="mt-0.5 block text-[12px] text-[#797979]">

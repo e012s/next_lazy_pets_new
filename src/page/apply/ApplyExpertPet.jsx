@@ -1,6 +1,7 @@
 "use client";
 
 import { iconSrc } from "@/icons/sources";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { useRef } from "react";
 import { InPageLoading } from "@/components/Loading";
 import {
@@ -59,6 +60,8 @@ export default function ApplyExpertPet() {
     clearPreview,
     submitting,
     submit,
+    confirmOpen,
+    setConfirmOpen,
   } = useApplyForm(PET_FORM);
   const dobFieldRef = useRef(null);
 
@@ -98,6 +101,7 @@ export default function ApplyExpertPet() {
     dob,
     company,
     region,
+    address,
     services,
     sizes,
     boardingCap,
@@ -314,6 +318,15 @@ export default function ApplyExpertPet() {
               ))}
             </div>
           </fieldset>
+          <label className="block">
+            <span className="mb-2.5 block text-[14px] leading-5 font-bold text-[#4d5257]">地址</span>
+            <input
+              className="h-12 w-full rounded-lg border border-[#c6ccd2] bg-white px-4 text-[14px] leading-5 font-normal outline-none placeholder:text-placeholder focus-visible:border-brand"
+              value={address}
+              placeholder="例：香港九龍尖沙咀彌敦道100號"
+              onChange={(event) => patchForm({ address: event.target.value })}
+            />
+          </label>
         </div>
 
         <div className="my-8 h-px bg-[#c6ccd2]" />
@@ -650,6 +663,18 @@ export default function ApplyExpertPet() {
         </button>
         <p className="mt-4 text-center text-[12px] leading-[18px] text-[#797979]">提交後需審批，通常 1–2 個工作天</p>
       </form>
+      <ConfirmDialog
+        open={confirmOpen}
+        title="確定提交申請？"
+        description="提交後將送交審核。"
+        confirmLabel="確定提交"
+        busy={submitting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={async () => {
+          await submit(true);
+          setConfirmOpen(false);
+        }}
+      />
     </div>
   );
 }

@@ -21,10 +21,9 @@ function FindTaskCardRow({ iconSrc: src, label, children, valueClassName }) {
   );
 }
 
-function PetKindIcon({ kind, serviceIcon }) {
-  const key = kind === "boarding" ? "pet-boarding" : "pet-walk";
+function PetKindIcon({ serviceIcon }) {
   return (
-    <ServiceIcon src={serviceIcon} fallback={iconSrc[key]} alt="" aria-hidden className="size-12 shrink-0 object-contain" />
+    <ServiceIcon src={serviceIcon} alt="" aria-hidden className="size-12 shrink-0 object-contain" />
   );
 }
 
@@ -34,7 +33,6 @@ function RepairCardBody({ job }) {
       <div className="flex gap-3">
         <ServiceIcon
           src={job.serviceIcon}
-          fallback={iconSrc["repair-ac"]}
           alt=""
           aria-hidden
           className="inline-block size-12 shrink-0 object-contain"
@@ -88,7 +86,7 @@ function PetCardBody({ task, onAccepted }) {
   return (
     <>
       <div className="flex gap-3">
-        <PetKindIcon kind={task.kind} serviceIcon={task.serviceIcon} />
+        <PetKindIcon serviceIcon={task.serviceIcon} />
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <h2 className="text-title font-bold text-foreground">
@@ -129,7 +127,7 @@ function PetCardBody({ task, onAccepted }) {
  */
 export function FindTaskCard(props) {
   return (
-    <article className="overflow-hidden rounded-xl border border-[#c6ccd2] bg-white p-4">
+    <article className="rounded-xl border border-[#c6ccd2] bg-white p-4">
       {props.mode === "repair" ? (
         <RepairCardBody job={props.job ?? repairJob} />
       ) : (

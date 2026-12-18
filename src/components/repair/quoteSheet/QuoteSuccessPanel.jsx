@@ -18,7 +18,10 @@ function DetailRow({ iconSrc: src, label, value, withBorder = true }) {
 }
 
 function formatQuoteLabel(quote) {
-  if (quote.mode === "fixed") {
+  if (quote.mode === 3) {
+    return quote.priceTypeName || "需要上門檢查後再報價";
+  }
+  if (quote.mode === 1) {
     return money(parseAmountInput(quote.fixedPrice));
   }
   return `${money(parseAmountInput(quote.low))} – ${money(parseAmountInput(quote.high))}`;

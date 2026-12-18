@@ -66,6 +66,7 @@ export default function OrderDailyLog({ id }) {
       messagePlaceholder="例如：今日食晒早晚餐，行咗兩次 30 分鐘。"
       defaultMessage={log.defaultMessage ?? ""}
       ctaLabel="發送今日日誌"
+      confirm={{ title: "確定發送今日日誌？", description: "日誌會即時發送給客人。", confirmLabel: "確定發送" }}
       footerHint={"客人即時收到 · 每日可更新多次\n退房後訂單先完成，入下月 7 號結算"}
       successTitle="日誌已發送"
       successBody={

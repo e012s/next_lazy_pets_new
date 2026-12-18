@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { navigate } from "@/library/navigation";
 import { iconSrc } from "@/icons/sources";
 import { FeeCard, InfoRow, orderDetailCardClass } from "@/components/OrderBlocks";
@@ -32,6 +33,7 @@ const chevronMotion = `transition-transform ${detailEase} motion-reduce:transiti
 export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
   const [detailsOpen, setDetailsOpen] = useState(true);
   const [justQuoted, setJustQuoted] = useState(false);
+  const [acceptConfirmOpen, setAcceptConfirmOpen] = useState(false);
   /* 報價成功後重新讀取的詳情 can_quote（null＝未重讀，沿用 model 的值） */
   const [refetchedCanQuote, setRefetchedCanQuote] = useState(null);
   const { openQuote } = useRepairQuote();
@@ -212,7 +214,7 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
             type="button"
             onClick={() =>
               model.card?.orderIds?.length
-                ? accept(model.card.orderIds, model.card.kind)
+                ? setAcceptConfirmOpen(true)
                 : navigate(model.confirmHref, "replace")
             }
             disabled={accepting || acceptBlocked}
@@ -240,6 +242,18 @@ export default function PoolOrderDetail({ orderId, model, layout = "pet" }) {
           }}
         />
       ) : null}
+      <ConfirmDialog
+        open={acceptConfirmOpen}
+        title="確定接受此訂單？"
+        description="接單後將為你保留此訂單，請準時提供服務。"
+        confirmLabel="確定接單"
+        busy={accepting}
+        onCancel={() => setAcceptConfirmOpen(false)}
+        onConfirm={async () => {
+          await accept(model.card.orderIds, model.card.kind);
+          setAcceptConfirmOpen(false);
+        }}
+      />
     </div>
   );
 }

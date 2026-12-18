@@ -1,6 +1,7 @@
 "use client";
 
 import { iconSrc } from "@/icons/sources";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { useRef } from "react";
 import { InPageLoading } from "@/components/Loading";
 import {
@@ -64,6 +65,8 @@ export default function ApplyExpertRepair() {
     clearPreview,
     submitting,
     submit,
+    confirmOpen,
+    setConfirmOpen,
   } = useApplyForm(REPAIR_FORM);
   const dobFieldRef = useRef(null);
 
@@ -91,6 +94,7 @@ export default function ApplyExpertRepair() {
     dob,
     company,
     region,
+    address,
     services,
     profilePreview,
     idFrontPreview,
@@ -297,6 +301,10 @@ export default function ApplyExpertRepair() {
             ))}
           </div>
         </fieldset>
+        <label className="block">
+          <span className="mb-2.5 block text-[14px] leading-5 font-bold">地址</span>
+          <input className={applyFieldClass} value={address} placeholder="例：香港九龍尖沙咀彌敦道100號" onChange={(event) => patchForm({ address: event.target.value })} />
+        </label>
       </div>
 
       <div className="my-8 h-px bg-[#c6ccd2]" />
@@ -476,6 +484,18 @@ export default function ApplyExpertRepair() {
       </button>
       <p className="mt-4 text-center text-[12px] leading-[18px] font-normal text-muted">提交後需審批，通常 1–2 個工作天</p>
     </form>
+      <ConfirmDialog
+        open={confirmOpen}
+        title="確定提交申請？"
+        description="提交後將送交審核。"
+        confirmLabel="確定提交"
+        busy={submitting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={async () => {
+          await submit(true);
+          setConfirmOpen(false);
+        }}
+      />
   </div>);
 }
 

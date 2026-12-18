@@ -118,7 +118,7 @@ export function postRetrieveThirdPartySkills(options = {}) {
  * POST multipart — e.g. `apply_third_parties`.
  * @template T
  * @param {string} endpoint
- * @param {PostWorkspaceMultipartOptions} options
+ * @param {PoshtWorkspaceMultipartOptions} options
  * @returns {Promise<LazyWorkspaceResponse<T>>}
  */
 export async function postWorkspaceMultipart(endpoint, { locale = "cn", token = null, formData }) {

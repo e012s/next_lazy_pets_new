@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { iconSrc } from "@/icons/sources";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { logout } from "@/actions/Authenticate";
 import {
   primeSessionCache,
@@ -178,6 +179,7 @@ export default function ExpertProfile() {
   })();
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -286,13 +288,21 @@ export default function ExpertProfile() {
       <button
         type="button"
         disabled={loggingOut}
-        onClick={handleLogout}
+        onClick={() => setLogoutConfirmOpen(true)}
         className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-[#dfe3e6] bg-white px-4 text-[16px] font-medium text-[#d95959] transition active:bg-[#f3f5f7] disabled:opacity-60"
       >
         {loggingOut ? "登出中…" : "登出"}
       </button>
 
       <p className="text-center text-micro text-[#797979]">{appConfig.version} 版本</p>
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="確定要登出？"
+        confirmLabel="確定登出"
+        busy={loggingOut}
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={handleLogout}
+      />
     </div>
   );
 }

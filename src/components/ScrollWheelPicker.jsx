@@ -29,7 +29,9 @@ export function ScrollWheelPicker({
   const listRef = useRef(null);
   const scrollEndTimer = useRef(null);
   const valueRef = useRef(value);
-  valueRef.current = value;
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
   const paddingRows = Math.floor(visibleRows / 2);
   const panelHeight = itemHeight * visibleRows;
 
@@ -39,7 +41,10 @@ export function ScrollWheelPicker({
       if (!list) return;
       const index = options.indexOf(nextValue);
       if (index < 0) return;
-      list.scrollTo({ top: index * itemHeight, behavior });
+      const targetTop = index * itemHeight;
+      // 已經在目標位置就不重覆 scroll，避免每次 re-render 觸發 scroll 事件
+      if (Math.abs(list.scrollTop - targetTop) <= 1) return;
+      list.scrollTo({ top: targetTop, behavior });
     },
     [options, itemHeight],
   );

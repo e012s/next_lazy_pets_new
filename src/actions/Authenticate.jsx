@@ -347,3 +347,16 @@ export async function third_party_wallet_check_promo_code(form) {
     return fail(error, "優惠碼無效");
   }
 }
+
+/**
+ * 刪除信用卡／設為預設信用卡（v1.12）。
+ * is_delete_card 1＝刪除；不刪除時 card_status 1＝設為預設。回傳更新後的 data.cards[]。
+ */
+export async function third_party_update_payment_method(form) {
+  try {
+    const res = await api.post("third_party_update_payment_method", form);
+    return res.data;
+  } catch (error) {
+    return fail(error, "更新失敗");
+  }
+}

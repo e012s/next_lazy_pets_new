@@ -43,12 +43,11 @@ export function PhotoPlaceholder({ className = "", label = "相片" }) {
   );
 }
 
-export function CompletedDetailHeader({ iconKey, serviceIcon, iconSize = 50, title, code, subtitle, badge = "已完成" }) {
+export function CompletedDetailHeader({ serviceIcon, iconSize = 50, title, code, subtitle, badge = "已完成" }) {
   return (
     <section className="flex items-start gap-3">
       <ServiceIcon
         src={serviceIcon}
-        fallback={iconSrc[iconKey]}
         alt=""
         aria-hidden
         className={`inline-block shrink-0 object-contain ${iconSize === 60 ? "size-[60px]" : "size-[50px]"}`}

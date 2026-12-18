@@ -1,6 +1,8 @@
 "use client";
 
 import { navigate } from "@/library/navigation";
+import { useState } from "react";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { orderDetailPath } from "@/services/functionService";
 import { useAcceptOrder } from "@/hooks/useOrders";
 import AcceptSuccess from "@/pages/tasks/AcceptSuccess";
@@ -15,6 +17,8 @@ export function PetActions({ task, onAccepted }) {
   const { accept: acceptOrder, accepting, error: acceptError, accepted, clearAccepted } =
     useAcceptOrder();
   const live = Array.isArray(task.orderIds) && task.orderIds.length > 0;
+
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   function accept() {
     if (live) acceptOrder(task.orderIds, task.kind);
@@ -39,7 +43,7 @@ export function PetActions({ task, onAccepted }) {
         <button
           type="button"
           className={primaryBtn}
-          onClick={accept}
+          onClick={() => setConfirmOpen(true)}
           disabled={accepting}
           aria-busy={accepting}
         >
@@ -51,6 +55,18 @@ export function PetActions({ task, onAccepted }) {
           {acceptError}
         </p>
       ) : null}
+      <ConfirmDialog
+        open={confirmOpen}
+        title="確定接受此訂單？"
+        description="接單後將為你保留此訂單，請準時提供服務。"
+        confirmLabel="確定接單"
+        busy={accepting}
+        onCancel={() => setConfirmOpen(false)}
+        onConfirm={async () => {
+          await accept();
+          setConfirmOpen(false);
+        }}
+      />
     </>
   );
 }

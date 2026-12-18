@@ -20,6 +20,7 @@ import { orderDetailPath } from "@/services/functionService";
 import { primeSessionCache } from "@/context/SessionContext";
 import { logout } from "@/actions/Authenticate";
 import { BottomNav } from "@/components/BottomNav";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { ServiceIcon } from "@/components/orders/ServiceIcon";
 
 const NEARBY_NEW_TASKS = 12;
@@ -30,15 +31,9 @@ function greetingForHour(hour) {
   return "晚安";
 }
 
-function PendingIcon({ kind, serviceIcon }) {
-  const src =
-    kind === "calendar"
-      ? "/icons/order-detail/calendar_blue.svg"
-      : kind === "log"
-        ? "/icons/order-detail/doc_blue.svg"
-        : "/icons/order-detail/chat_blue.svg"
+function PendingIcon({ serviceIcon }) {
   return (
-    <ServiceIcon src={serviceIcon} fallback={src} alt="" aria-hidden className="block size-5 object-contain" />
+    <ServiceIcon src={serviceIcon} alt="" aria-hidden className="block size-5 object-contain" />
   );
 }
 
@@ -47,7 +42,6 @@ function KindIcon({ kind, serviceIcon }) {
     return (
       <ServiceIcon
         src={serviceIcon}
-        fallback={iconSrc["repair-ac"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -58,7 +52,6 @@ function KindIcon({ kind, serviceIcon }) {
     return (
       <ServiceIcon
         src={serviceIcon}
-        fallback={iconSrc["pet-boarding"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -69,7 +62,6 @@ function KindIcon({ kind, serviceIcon }) {
     return (
       <ServiceIcon
         src={serviceIcon}
-        fallback={iconSrc["pet-groom"]}
         alt=""
         aria-hidden
         className="inline-block size-12 shrink-0 object-contain"
@@ -79,7 +71,6 @@ function KindIcon({ kind, serviceIcon }) {
   return (
     <ServiceIcon
       src={serviceIcon}
-      fallback={iconSrc["pet-walk"]}
       alt=""
       aria-hidden
       className="inline-block size-12 shrink-0 object-contain"
@@ -260,6 +251,8 @@ export default function HomeScreen() {
   const needsRegistration = useNeedsRegistration();
   const [accepting, setAccepting] = useState(homeExpert.acceptingOrders);
   const [registerOpen, setRegisterOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const walletAvailable = useWallet().data?.available ?? 0;
   const session = useSession();
   const { apply: applyService } = useOrderServiceLive();
@@ -370,8 +363,8 @@ export default function HomeScreen() {
                     onClick={() => navigate(orderDetailPath(item.orderId, { back: "/" }))}
                     className={`flex w-full items-center gap-3 px-3 py-3 text-left${index > 0 ? " border-t border-[#eef1f4]" : ""}`}
                   >
-                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full bg-[#dff3f8]">
-                      <PendingIcon kind={item.icon} serviceIcon={item.serviceIcon} />
+                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full">
+                      <PendingIcon serviceIcon={item.serviceIcon} />
                     </span>
                     <span className="min-w-0 flex-1 py-0.5">
                       <span className="block truncate text-[15px] font-bold leading-5">
@@ -477,7 +470,18 @@ export default function HomeScreen() {
           setRegisterOpen(false);
           navigate("/apply/role");
         }}
-        onLogout={async () => {
+        onLogout={() => setLogoutConfirmOpen(true)}
+      />
+
+      <ConfirmDialog
+        open={logoutConfirmOpen}
+        title="確定要登出？"
+        confirmLabel="確定登出"
+        busy={loggingOut}
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={async () => {
+          if (loggingOut) return;
+          setLoggingOut(true);
           await logout();
           primeSessionCache({ authenticated: false });
           setRegisterOpen(false);

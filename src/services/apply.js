@@ -548,6 +548,12 @@ export function applyBasicFieldsFromSession(session, global) {
     company:
       profile?.company_name != null ? String(profile.company_name).trim() : "",
     region: regionsFromProfile(profile, global),
+    address:
+      profile?.application?.address != null
+        ? String(profile.application.address).trim()
+        : profile?.address != null
+          ? String(profile.address).trim()
+          : "",
     profilePreview: String(profile?.profile_image ?? "").trim(),
     profileFile: null,
     idFrontPreview: String(profile?.identity_card?.front ?? "").trim(),
@@ -832,6 +838,7 @@ export const APPLY_ERRORS = {
   idCardsResubmit: "請重新上載香港身份證正面同背面。",
   agree: "請先同意服務條款及私隱政策。",
   petRegion: "請揀主要服務地區。",
+  address: "請填寫地址。",
   petServices: "請揀至少一項寵物服務。",
   petSizes: "請揀可接受體型。",
   repairRegion: "請揀主要服務地區。",
@@ -1116,6 +1123,7 @@ export function validatePetApplyForm(session, form, catalog) {
   if (!basic.ok) return basic;
 
   if (!form.region?.length) return fail(APPLY_ERRORS.petRegion);
+  if (!String(form.address ?? "").trim()) return fail(APPLY_ERRORS.address);
   if (!form.services?.length) return fail(APPLY_ERRORS.petServices);
   if (!form.sizes?.length) return fail(APPLY_ERRORS.petSizes);
 
@@ -1157,6 +1165,7 @@ export function validateRepairApplyForm(session, form, serviceGroups) {
   if (!basic.ok) return basic;
 
   if (!form.region?.length) return fail(APPLY_ERRORS.repairRegion);
+  if (!String(form.address ?? "").trim()) return fail(APPLY_ERRORS.address);
   if (!form.services?.length) return fail(APPLY_ERRORS.repairServices);
 
   let check = validateApplyPersonalIntro(form);
@@ -1196,6 +1205,9 @@ function appendServiceAreas(formData, regionCodes) {
 }
 
 async function appendApplyBasicFields(formData, session, form) {
+  if (form.address?.trim()) {
+    formData.append("address", form.address.trim());
+  }
   const sendBasic = shouldSendApplyBasicFields(session);
   if (!sendBasic) {
     if (form.profileFile instanceof File) {

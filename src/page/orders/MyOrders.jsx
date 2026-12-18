@@ -1,6 +1,7 @@
 "use client";
 
 import { iconSrc } from "@/icons/sources";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { ServiceIcon } from "@/components/orders/ServiceIcon";
 import { navigate } from "@/library/navigation";
 import { orderDetailPath, orderReportPath } from "@/services/functionService";
@@ -14,7 +15,7 @@ import { ReviewStarRow } from "@/components/orders/ReviewStars";
 import { resolveListReview, filterCompletedOrders, DONE_MONTH_FILTER_OPTIONS } from "@/services/orders";
 import { MY_ORDER_TABS, useMyOrdersTab } from "@/context/MyOrdersTabContext";
 import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
-import { useMyOrders, useOrderServiceLive } from "@/hooks/useOrders";
+import { doneMonthParam, useMyOrders, useOrderServiceLive } from "@/hooks/useOrders";
 import { skillIdFromGlobal } from "@/library/serviceSkills";
 
 function openGoogleMaps(address) {
@@ -26,10 +27,6 @@ function openGoogleMaps(address) {
     "noopener,noreferrer",
   );
 }
-
-const orderOutlineBtn =
-  "inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
-/** tab id → API counts 的 key */
 const TAB_COUNT_KEY = { today: "today", upcoming: "upcoming", done: "completed" };
 const badgeClass = {
   alert: "bg-[#ffdcdb] text-[#d95959]",
@@ -37,15 +34,11 @@ const badgeClass = {
   muted: "bg-[#eef0f2] text-[#797979]",
   ok: "bg-[#e7f6ee] text-[#1f8a4d]",
 };
-function KindIcon({ kind, iconKey, serviceIcon }) {
+function KindIcon({ kind, serviceIcon }) {
   const repair = kind === "repair";
-  const key =
-    iconKey ??
-    (repair ? "repair-ac" : kind === "groom" ? "pet-groom" : kind === "boarding" ? "pet-boarding" : "pet-walk");
   return (
     <ServiceIcon
       src={serviceIcon}
-      fallback={iconSrc[key]}
       alt=""
       aria-hidden
       className={`inline-block shrink-0 object-contain ${repair ? "size-[60px]" : "size-[50px]"}`}
@@ -151,10 +144,12 @@ function Section({ icon, label, children }) {
   );
 }
 export function MyOrdersTabs() {
-  const { tab, setTab } = useMyOrdersTab();
+  const { tab, setTab, doneMonth } = useMyOrdersTab();
   /* 角標用 API counts（不受當前 tab 影響） */
   /* counts（today、upcoming、completed）存在共用 store，任何 tab 的回應都會更新它 */
-  const { counts } = useMyOrders(tab);
+  const { counts } = useMyOrders(tab, {
+    month: tab === "done" ? doneMonthParam(doneMonth ?? new Date().getMonth() + 1) : undefined,
+  });
 
   return (
     <div
@@ -191,11 +186,14 @@ export default function MyOrders() {
     tab === "done" && doneServiceFilter !== "all"
       ? skillIdFromGlobal(global, doneServiceFilter)
       : undefined;
+  const activeDoneMonth = doneMonth ?? new Date().getMonth() + 1;
   const { orders, loading, loaded, error, hasMore, loadMore } = useMyOrders(tab, {
     service: doneServiceApi,
+    month: tab === "done" ? doneMonthParam(activeDoneMonth) : undefined,
   });
   const [actionError, setActionError] = useState("");
   const [starting, setStarting] = useState("");
+  const [startConfirmId, setStartConfirmId] = useState("");
 
   async function start(orderId) {
     if (starting) return;
@@ -211,7 +209,6 @@ export default function MyOrders() {
     }
   }, [doneMonth, setDoneMonth]);
 
-  const activeDoneMonth = doneMonth ?? new Date().getMonth() + 1;
   const visible = useMemo(() => {
     const base =
       tab !== "done"
@@ -252,7 +249,7 @@ export default function MyOrders() {
 
           return (<article key={order.id} className="flex w-full flex-col gap-[6px] rounded-[8px] border border-[#c6ccd2] bg-white p-5">
           <div className={`flex w-full items-start gap-[14px]${compactDone ? "" : " pb-[6px]"}`}>
-            <KindIcon kind={order.kind} iconKey={order.listIcon} serviceIcon={order.serviceIcon} />
+            <KindIcon kind={order.kind} serviceIcon={order.serviceIcon} />
             <OrderCardHeading order={order} compactDone={compactDone} />
             <span className={badgeCls}>
               {order.badge}
@@ -290,32 +287,32 @@ export default function MyOrders() {
               <button
                 type="button"
                 onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
-                className={orderOutlineBtn}
+                className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 {order.tab === "done" ? "查看訂單詳情及報告" : "查看訂單詳情"}
               </button>
             ) : (
               <>
-                <ContactGuestLink orderId={order.id} phoneNumber={order.contactPhone} className={orderOutlineBtn} />
+                <ContactGuestLink orderId={order.id} phoneNumber={order.contactPhone} className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" />
                 {order.kind === "boarding" ? (
                   <button
                     type="button"
                     onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
-                    className={orderOutlineBtn}
+                    className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     更新日誌
                   </button>
                 ) : order.status === "in_progress" ? (
-                  <button type="button" onClick={() => navigate(orderReportPath(order.id))} className={orderOutlineBtn}>
+                  <button type="button" onClick={() => navigate(orderReportPath(order.id))} className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
                     提交報告
                   </button>
                 ) : (
                   <button
                     type="button"
-                    onClick={() => start(order.id)}
+                    onClick={() => setStartConfirmId(order.id)}
                     disabled={starting === order.id}
                     aria-busy={starting === order.id}
-                    className={orderOutlineBtn}
+                    className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     開始服務
                   </button>
@@ -333,6 +330,18 @@ export default function MyOrders() {
           onLoadMore={loadMore}
         />
       </RegisteredData>
+      <ConfirmDialog
+        open={Boolean(startConfirmId)}
+        title="確定開始服務？"
+        description="將記錄開始時間並通知客人。"
+        confirmLabel="確定開始"
+        busy={Boolean(starting)}
+        onCancel={() => setStartConfirmId("")}
+        onConfirm={async () => {
+          await start(startConfirmId);
+          setStartConfirmId("");
+        }}
+      />
     </div>
   );
 }

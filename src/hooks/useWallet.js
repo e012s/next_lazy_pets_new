@@ -119,6 +119,8 @@ function normalizeRecord(row) {
     trxno: hasValue(row?.trxno) ? String(row.trxno) : "",
     remarks: String(row?.remarks ?? "").trim(),
     createdAt: String(row?.created_at ?? ""),
+    /* 關聯訂單的服務圖標 URL，沒有（例如增值）時為 null */
+    serviceIcon: typeof row?.service_icon === "string" && row.service_icon.trim() ? row.service_icon.trim() : null,
   };
 }
 

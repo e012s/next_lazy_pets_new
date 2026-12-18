@@ -102,15 +102,27 @@ function myOrdersServiceKey(service) {
   return service != null ? String(service) : "all";
 }
 
-export function loadMyOrders(tab, { more = false, service } = {}) {
+/** 已完成 tab 的月份參數：UI 只選 1–12 月；月份大於本月時當作上一年，組成 YYYY-MM。 */
+export function doneMonthParam(month) {
+  const n = Number(month);
+  if (!Number.isInteger(n) || n < 1 || n > 12) return undefined;
+  const now = new Date();
+  const year = n > now.getMonth() + 1 ? now.getFullYear() - 1 : now.getFullYear();
+  return `${year}-${String(n).padStart(2, "0")}`;
+}
+
+export function loadMyOrders(tab, { more = false, service, month } = {}) {
   const serviceKey = myOrdersServiceKey(service);
-  return once(`my:${tab}:${serviceKey}`, async () => {
+  /* month（YYYY-MM）只用於 tab=3 已完成 */
+  const monthKey = tab === "done" && month ? String(month) : "";
+  return once(`my:${tab}:${serviceKey}:${monthKey}`, async () => {
     const cur = state.tabs[tab];
     if (more && cur.page >= cur.lastPage) return;
     const page = more ? cur.page + 1 : 1;
     patchTab(tab, { loading: true, error: "" });
     const payload = { tab: MY_ORDER_TAB_NO[tab], page };
     if (service != null) payload.service = service;
+    if (monthKey) payload.month = monthKey;
     const res = await retrieve_third_party_my_orders(payload);
     if (res?.status !== true) {
       patchTab(tab, { loading: false, loadedAt: Date.now(), error: res?.message || "載入訂單失敗" });
@@ -124,9 +136,11 @@ export function loadMyOrders(tab, { more = false, service } = {}) {
     });
     const ids = rows.map((row) => row.id);
     const pagination = data.pagination ?? {};
+    /* 帶 month 時後台的 counts 也按月份篩選，不覆蓋三個 tab 的角標；還沒有角標時才先用它。 */
+    const counts = monthKey && state.counts ? state.counts : (data.counts ?? state.counts);
     setState({
       byId,
-      counts: data.counts ?? state.counts,
+      counts,
       tabs: {
         ...state.tabs,
         [tab]: {
@@ -137,23 +151,26 @@ export function loadMyOrders(tab, { more = false, service } = {}) {
           error: "",
           loadedAt: Date.now(),
           loadedServiceKey: serviceKey,
+          loadedMonthKey: monthKey,
         },
       },
     });
   });
 }
 
-export function useMyOrders(tab, { service } = {}) {
+export function useMyOrders(tab, { service, month } = {}) {
   const serviceKey = myOrdersServiceKey(service);
+  const monthKey = tab === "done" && month ? String(month) : "";
   const snap = useOrdersState();
   useEffect(() => {
     const cur = state.tabs[tab];
     const serviceChanged = cur.loadedServiceKey !== serviceKey;
+    const monthChanged = tab === "done" && (cur.loadedMonthKey ?? "") !== monthKey;
     const stale = Date.now() - cur.loadedAt > FRESH_MS;
-    if (serviceChanged || (!cur.loading && stale)) {
-      loadMyOrders(tab, { service: service ?? undefined });
+    if (serviceChanged || monthChanged || (!cur.loading && stale)) {
+      loadMyOrders(tab, { service: service ?? undefined, month: monthKey || undefined });
     }
-  }, [tab, serviceKey, service]);
+  }, [tab, serviceKey, service, monthKey]);
   const current = snap.tabs[tab];
   const apiService = service ?? undefined;
   return {
@@ -163,7 +180,7 @@ export function useMyOrders(tab, { service } = {}) {
     loaded: current.loadedAt > 0,
     error: current.error,
     hasMore: current.page < current.lastPage,
-    loadMore: () => loadMyOrders(tab, { more: true, service: apiService }),
+    loadMore: () => loadMyOrders(tab, { more: true, service: apiService, month: monthKey || undefined }),
   };
 }
 
@@ -513,6 +530,9 @@ export async function fetchGuestWhatsAppUrl({ orderId, phoneNumber }) {
 export async function openGuestWhatsApp(params) {
   const url = await fetchGuestWhatsAppUrl(params);
   if (!url) return false;
-  window.open(url, "_blank", "noopener,noreferrer");
+  const popup = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+    ? null
+    : window.open(url, "_blank", "noopener,noreferrer");
+  if (!popup) window.location.href = url;
   return true;
 }

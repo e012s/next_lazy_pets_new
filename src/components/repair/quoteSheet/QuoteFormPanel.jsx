@@ -5,12 +5,18 @@ import { orderDetailCardClass } from "@/components/OrderBlocks";
 import { formatAmountInput, money } from "@/services/functionService";
 import { btnPrimary } from "./styles";
 
+/** 欄位重新掛上時（例如切換報價方式）還原已輸入的值 */
+function restoreDraft(el, draftRef, key) {
+  const saved = draftRef.current[key];
+  if (el && saved != null && el.value !== saved) el.value = saved;
+}
+
 const amountFieldShell =
   "mt-2 flex items-center gap-2 rounded-xl border-2 border-brand bg-white px-4 py-3";
 const amountFieldInput =
   "min-w-0 flex-1 border-0 bg-transparent text-display font-bold text-foreground outline-none";
 
-function QuoteAmountField({ label, value, onChange, className }) {
+function QuoteAmountField({ label, value, onChange, className, fieldRef }) {
   return (
     <label className={className ?? "mt-4 block"}>
       <span className="text-[14px] font-bold text-[#4d5257]">{label}</span>
@@ -18,8 +24,9 @@ function QuoteAmountField({ label, value, onChange, className }) {
         <span className="text-display font-bold text-foreground">$</span>
         <input
           className={amountFieldInput}
+          ref={fieldRef}
           inputMode="numeric"
-          value={value}
+          defaultValue={value}
           onChange={onChange}
         />
       </div>
@@ -36,6 +43,8 @@ export function QuoteFormPanel({
   onPatch,
   onVisitStartChange,
   onSubmit,
+  priceTypes,
+  draftRef,
 }) {
   const { mode, price, low, high, when, visitDate, visitStart, visitEnd, note } = form;
 
@@ -60,21 +69,30 @@ export function QuoteFormPanel({
         <fieldset className="mt-5">
           <legend className="text-[14px] font-bold text-[#4d5257]">報價方式</legend>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            <ApplyPill active={mode === "fixed"} onClick={() => onPatch({ mode: "fixed" })}>
-              固定價
-            </ApplyPill>
-            <ApplyPill active={mode === "range"} onClick={() => onPatch({ mode: "range" })}>
-              價錢範圍
-            </ApplyPill>
+            {priceTypes.map((item) => (
+              <ApplyPill
+                key={item.value}
+                active={mode === Number(item.value)}
+                onClick={() => onPatch({ mode: Number(item.value) })}
+                className="px-3"
+              >
+                {item.name}
+              </ApplyPill>
+            ))}
           </div>
         </fieldset>
 
-        {mode === "fixed" ? (
+        {mode === 3 ? null : mode === 1 ? (
           <>
             <QuoteAmountField
               label="你的報價"
               value={price}
-              onChange={(event) => onPatch({ price: formatAmountInput(event.target.value) })}
+              fieldRef={(el) => restoreDraft(el, draftRef, "price")}
+              onChange={(event) => {
+                const formatted = formatAmountInput(event.target.value);
+                event.target.value = formatted;
+                draftRef.current.price = formatted;
+              }}
             />
             <span className="mt-2 block text-[12px] leading-[18px] text-[#797979]">{job.includes}</span>
           </>
@@ -85,13 +103,23 @@ export function QuoteFormPanel({
                 className="block"
                 label="下限"
                 value={low}
-                onChange={(e) => onPatch({ low: formatAmountInput(e.target.value) })}
+                fieldRef={(el) => restoreDraft(el, draftRef, "low")}
+                onChange={(e) => {
+                  const formatted = formatAmountInput(e.target.value);
+                  e.target.value = formatted;
+                  draftRef.current.low = formatted;
+                }}
               />
               <QuoteAmountField
                 className="block"
                 label="上限"
                 value={high}
-                onChange={(e) => onPatch({ high: formatAmountInput(e.target.value) })}
+                fieldRef={(el) => restoreDraft(el, draftRef, "high")}
+                onChange={(e) => {
+                  const formatted = formatAmountInput(e.target.value);
+                  e.target.value = formatted;
+                  draftRef.current.high = formatted;
+                }}
               />
             </div>
             <span className="mt-2 block text-[12px] leading-[18px] text-[#797979]">{job.includes}</span>
@@ -127,9 +155,12 @@ export function QuoteFormPanel({
             給客人的留言 <span className="font-normal text-[#797979]">（可選）</span>
           </span>
           <textarea
-            value={note}
+            ref={(el) => restoreDraft(el, draftRef, "note")}
+            defaultValue={note}
             rows={3}
-            onChange={(event) => onPatch({ note: event.target.value })}
+            onChange={(event) => {
+              draftRef.current.note = event.target.value;
+            }}
             placeholder="例如：舊機可即日帶走，需先確認牆身位置"
             className="mt-2 w-full resize-none rounded-xl border border-[#c6ccd2] px-3 py-2.5 text-[14px] leading-5 outline-none placeholder:text-[#b9b9b9] focus-visible:border-brand"
           />

@@ -14,7 +14,6 @@ import {
 } from "@/services/apply";
 import { applyRegionsFromGlobal } from "@/services/auth";
 
-/** Loads `retrieve_third_party_skills` for one service (1 repair / 2 pet). */
 function useApplyThirdPartySkills(serviceId) {
   const [services, setServices] = useState(null);
   const [error, setError] = useState(null);
@@ -180,7 +179,9 @@ export function useApplyForm(config) {
     });
   }
 
-  async function submit() {
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  async function submit(confirmed = false) {
     if (submitting) return;
     const check = validate(session, form, catalog);
     if (!check.ok) {
@@ -191,6 +192,10 @@ export function useApplyForm(config) {
       return;
     }
     patchForm({ error: "", dobError: "" });
+    if (confirmed !== true) {
+      setConfirmOpen(true);
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await send({ session, form, catalog });
@@ -227,5 +232,7 @@ export function useApplyForm(config) {
     clearPreview,
     submitting,
     submit,
+    confirmOpen,
+    setConfirmOpen,
   };
 }

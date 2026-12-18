@@ -8,5 +8,6 @@
   "useNewLogin": true,
   "loginSplash": "once",
   "loginMethod": "phone",
-  "androidFcmEnabled": false
+  "androidFcmEnabled": false,
+  "enableCardManagement": false
 }

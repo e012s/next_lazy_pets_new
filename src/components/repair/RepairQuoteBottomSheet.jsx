@@ -10,12 +10,14 @@ import { formatVisitSchedule, parseAmountInput } from "@/services/functionServic
 import { bumpEndTime } from "@/components/repair/TimeScrollWheels";
 import { useRepairQuote } from "./RepairQuoteProvider";
 import { LowBalanceSheet } from "./quoteSheet/LowBalanceSheet";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import { QuoteDrawer } from "./quoteSheet/QuoteDrawer";
 import { QuoteFormPanel } from "./quoteSheet/QuoteFormPanel";
 import { QuoteSuccessPanel } from "./quoteSheet/QuoteSuccessPanel";
+import { useThirdPartyGlobal } from "@/context/ThirdPartyGlobalContext";
 
 const initialForm = () => ({
-  mode: "fixed",
+  mode: 1,
   price: "0",
   low: "0",
   high: "0",
@@ -37,13 +39,18 @@ const initialSheet = () => ({
 /** Fired after a live quote so the find list can flip that card to 已報價. */
 export const QUOTE_SUBMITTED_EVENT = "repair-quote-submitted";
 
+/** third_party_global 未載入時的後備選項（同 v1.12 文件） */
+const DEFAULT_PRICE_TYPES = [
+  { value: 1, name: "固定價" },
+  { value: 2, name: "價錢範圍" },
+  { value: 3, name: "需要上門檢查後再報價" },
+];
+
 function quoteBody(orderId, { mode, price, low, high, when, visitDate, visitStart, visitEnd, note }) {
-  const body = { order_id: orderId };
-  if (mode === "fixed") {
-    body.price_type = 1;
+  const body = { order_id: orderId, price_type: mode };
+  if (mode === 1) {
     body.price = parseAmountInput(price);
-  } else {
-    body.price_type = 2;
+  } else if (mode === 2) {
     body.price_min = parseAmountInput(low);
     body.price_max = parseAmountInput(high);
   }
@@ -62,10 +69,17 @@ function quoteBody(orderId, { mode, price, low, high, when, visitDate, visitStar
 export function RepairQuoteBottomSheet() {
   const router = useRouter();
   const { third_party_submit_quote } = useAuthenticate();
+  const { global } = useThirdPartyGlobal();
+  const priceTypes =
+    Array.isArray(global?.price_type_options) && global.price_type_options.length
+      ? global.price_type_options
+      : DEFAULT_PRICE_TYPES;
   const { open, quoteJob, closeQuote, demoLowBalance, setDemoLowBalance } = useRepairQuote();
   const [form, setForm] = useState(initialForm);
   const [sheet, setSheet] = useState(initialSheet);
   const formScrollRef = useRef(null);
+  /** 價錢／留言輸入框的最新值（不觸發 re-render，提交時才讀取） */
+  const draftRef = useRef({});
 
   const job = quoteJob
     ? {
@@ -85,10 +99,12 @@ export function RepairQuoteBottomSheet() {
 
   /* Reset the form whenever the sheet opens / closes (adjusted during render, not in an effect). */
   const [prevOpen, setPrevOpen] = useState(open);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   if (prevOpen !== open) {
     setPrevOpen(open);
     if (open) setForm(initialForm());
     setSheet(initialSheet());
+    setConfirmOpen(false);
   }
 
   useEffect(() => {
@@ -100,21 +116,32 @@ export function RepairQuoteBottomSheet() {
   }, [open, setDemoLowBalance]);
 
   useEffect(() => {
+    // 關閉後清掉，下次打開時欄位不會還原上次輸入
+    if (!open) draftRef.current = {};
+  }, [open]);
+
+  useEffect(() => {
     if (!error || !open) return;
     const el = formScrollRef.current;
     if (!el) return;
     requestAnimationFrame(() => el.scrollTo({ top: el.scrollHeight, behavior: "smooth" }));
   }, [error, open]);
 
-  async function submit() {
+  async function submit(confirmed = false) {
     if (submitting) return;
-    const { mode, price, low, high, when, visitDate, visitStart, visitEnd, note } = form;
-    const amount = mode === "fixed" ? parseAmountInput(price) : parseAmountInput(high);
-    if (!Number.isFinite(amount) || amount <= 0) {
+    const { mode, when, visitDate, visitStart, visitEnd } = form;
+    const draft = draftRef.current;
+    const price = draft.price ?? form.price;
+    const low = draft.low ?? form.low;
+    const high = draft.high ?? form.high;
+    const note = draft.note ?? form.note;
+    const typed = { ...form, price, low, high, note };
+    const amount = mode === 1 ? parseAmountInput(price) : parseAmountInput(high);
+    if (mode !== 3 && (!Number.isFinite(amount) || amount <= 0)) {
       patchSheet({ error: "請填一個大於 0 的報價。" });
       return;
     }
-    if (mode === "range" && parseAmountInput(low) > parseAmountInput(high)) {
+    if (mode === 2 && parseAmountInput(low) > parseAmountInput(high)) {
       patchSheet({ error: "價錢範圍的下限不能高過上限。" });
       return;
     }
@@ -132,9 +159,13 @@ export function RepairQuoteBottomSheet() {
       patchSheet({ error: "", lowBalanceOpen: true });
       return;
     }
+    if (confirmed !== true) {
+      setConfirmOpen(true);
+      return;
+    }
     if (quoteJob) {
       patchSheet({ error: "", submitting: true });
-      const res = await third_party_submit_quote(quoteBody(quoteJob.firstOrderId, form));
+      const res = await third_party_submit_quote(quoteBody(quoteJob.firstOrderId, typed));
       if (res?.status !== true) {
         const message = res?.message || "提交報價失敗";
         patchSheet(
@@ -149,7 +180,7 @@ export function RepairQuoteBottomSheet() {
       if (Number.isFinite(available) && Number.isFinite(hold)) {
         applyWalletNumbers({ available, hold, balance: available + hold });
       }
-      const submitted = quoteBody(quoteJob.firstOrderId, form);
+      const submitted = quoteBody(quoteJob.firstOrderId, typed);
       if (res.data?.quote_id != null) submitted.quote_id = res.data.quote_id;
       markPoolQuoted(quoteJob.id, submitted);
       window.dispatchEvent(
@@ -163,6 +194,7 @@ export function RepairQuoteBottomSheet() {
       submitting: false,
       submittedQuote: {
         mode,
+        priceTypeName: priceTypes.find((item) => Number(item.value) === mode)?.name,
         fixedPrice: price,
         low,
         high,
@@ -190,7 +222,7 @@ export function RepairQuoteBottomSheet() {
       <QuoteDrawer
         open={open}
         layer="quote"
-        dismissible={!lowBalanceOpen}
+        dismissible={!lowBalanceOpen && !confirmOpen}
         labelledBy={sent ? "repair-quote-submitted-title" : "repair-quote-title"}
         title={sent ? undefined : "提供報價"}
         closeLabel={sent ? "關閉並返回尋找任務" : "關閉"}
@@ -210,9 +242,27 @@ export function RepairQuoteBottomSheet() {
             onVisitStartChange={(visitStart) =>
               patchForm({ visitStart, visitEnd: bumpEndTime(visitStart, form.visitEnd) })
             }
+            priceTypes={priceTypes}
+            draftRef={draftRef}
             onSubmit={submit}
           />
         )}
+        <ConfirmDialog
+          open={open && confirmOpen}
+          title="確定提交報價？"
+          description={
+            job.quoteFee > 0
+              ? "提交後會從儲值金扣除報價費 $" + job.quoteFee + "（客人檢閱報價後先扣）。"
+              : "提交後將送出報價給客人。"
+          }
+          confirmLabel="確定提交"
+          busy={submitting}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={async () => {
+            await submit(true);
+            setConfirmOpen(false);
+          }}
+        />
       </QuoteDrawer>
 
       <LowBalanceSheet

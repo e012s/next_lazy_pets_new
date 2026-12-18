@@ -25,9 +25,22 @@ function CalendarFixedPopover({ open, anchorRef, onClose, children }) {
       const rect = anchor.getBoundingClientRect();
       const width = Math.min(320, window.innerWidth - 16);
       const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-      setPos({ top: rect.bottom + 6, left, width: Math.max(rect.width, width) });
+      const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+      const height = popoverRef.current?.offsetHeight || 360;
+      // 下面放不下就翻到按鈕上方，避免日曆被畫面底部切掉
+      const below = rect.bottom + 6;
+      const top =
+        below + height > viewportHeight - 8 ? Math.max(8, rect.top - 6 - height) : below;
+      const maxHeight = viewportHeight - 16;
+      setPos((prev) =>
+        prev && prev.top === top && prev.left === left && prev.maxHeight === maxHeight
+          ? prev
+          : { top, left, width: Math.max(rect.width, width), maxHeight },
+      );
     }
     updatePosition();
+    // 第一次定位時 popover 未掛上，掛上後再量一次真實高度
+    const frame = requestAnimationFrame(updatePosition);
     function onScroll(event) {
       const target = event.target;
       if (target instanceof Node && popoverRef.current?.contains(target)) return;
@@ -35,9 +48,12 @@ function CalendarFixedPopover({ open, anchorRef, onClose, children }) {
     }
     window.addEventListener("resize", updatePosition);
     window.addEventListener("scroll", onScroll, true);
+    window.visualViewport?.addEventListener("resize", updatePosition);
     return () => {
+      cancelAnimationFrame(frame);
       window.removeEventListener("resize", updatePosition);
       window.removeEventListener("scroll", onScroll, true);
+      window.visualViewport?.removeEventListener("resize", updatePosition);
     };
   }, [open, anchorRef]);
 
@@ -60,8 +76,9 @@ function CalendarFixedPopover({ open, anchorRef, onClose, children }) {
     <div
       ref={popoverRef}
       data-lazy-calendar-popover=""
-      className="pointer-events-auto fixed z-[210]"
-      style={{ top: pos.top, left: pos.left, width: pos.width }}
+      className="pointer-events-auto fixed z-[210] overflow-y-auto overscroll-contain"
+      data-vaul-no-drag=""
+      style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: pos.maxHeight }}
       onPointerDown={(event) => event.stopPropagation()}
     >
       {children}

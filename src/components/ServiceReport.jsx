@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { navigate } from "@/library/navigation";
 import { iconSrc } from "@/icons/sources";
+import ConfirmDialog from "@/components/ConfirmDialog";
 
 const MAX_PHOTOS = 4;
 const MIN_PHOTOS = 3;
@@ -53,6 +54,8 @@ export default function ServiceReport({
   onSubmit,
   /** 已上傳的相片 URL（例如已完成訂單的報告） */
   initialPhotoUrls,
+  /** 提交前的確認彈窗文案 { title, description, confirmLabel }；沒有就直接提交。 */
+  confirm,
 }) {
   const [photoList, setPhotoList] = useState(() =>
     initialPhotoUrls?.length
@@ -88,8 +91,9 @@ export default function ServiceReport({
   }
 
   const [submitting, setSubmitting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  async function submit() {
+  async function submit(confirmed = false) {
     if (submitting) return;
     if (readOnly) {
       navigate(backHref);
@@ -104,6 +108,10 @@ export default function ServiceReport({
       return;
     }
     setError("");
+    if (confirm && confirmed !== true) {
+      setConfirmOpen(true);
+      return;
+    }
     if (onSubmit) {
       setSubmitting(true);
       const res = await onSubmit({
@@ -290,6 +298,20 @@ export default function ServiceReport({
           <p className="mt-3 whitespace-pre-line text-center text-[11px] text-[#797979]">{footerHint}</p>
         </div>
       </div>
+      {confirm ? (
+        <ConfirmDialog
+          open={confirmOpen}
+          title={confirm.title}
+          description={confirm.description}
+          confirmLabel={confirm.confirmLabel}
+          busy={submitting}
+          onCancel={() => setConfirmOpen(false)}
+          onConfirm={async () => {
+            await submit(true);
+            setConfirmOpen(false);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

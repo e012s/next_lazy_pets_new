@@ -58,6 +58,13 @@ export default function OrderReport({ id }) {
   const live = {
     onSubmit: (payload) => reportAndComplete(assignment.id, payload, assignment.logsComplete),
     initialPhotoUrls: done && photos.length ? photos : undefined,
+    confirm: done
+      ? undefined
+      : {
+          title: "確定完成服務並提交報告？",
+          description: "提交後訂單將標記為已完成，無法撤回。",
+          confirmLabel: "確定提交",
+        },
   };
   const key = done ? `done-${photos.length}` : "edit";
 
