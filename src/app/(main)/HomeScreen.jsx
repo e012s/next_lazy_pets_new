@@ -33,7 +33,7 @@ function greetingForHour(hour) {
 
 function PendingIcon({ serviceIcon }) {
   return (
-    <ServiceIcon src={serviceIcon} alt="" aria-hidden className="block size-5 object-contain" />
+    <ServiceIcon src={serviceIcon} alt="" aria-hidden className="block object-contain" />
   );
 }
 
