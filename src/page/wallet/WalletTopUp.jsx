@@ -81,7 +81,7 @@ export default function WalletTopUp() {
           </button>
         </div>
         {promoShown && !promo.ok ? (
-          <p role="alert" className="mt-2 text-[12px] leading-5 text-[#c0392b]">{promo.message}</p>
+          <p role="alert" className="mt-2 text-[14px] leading-5 text-[#c0392b]">{promo.message}</p>
         ) : null}
         {promoShown?.ok ? (
           <div className="mt-3 space-y-2 text-[13px] leading-5 text-[#4d5257]">
