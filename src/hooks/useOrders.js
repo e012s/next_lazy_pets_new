@@ -20,6 +20,7 @@ import {
   orderDetailToView,
   poolDetailModel,
 } from "@/services/orders";
+import { openExternalUrl } from "@/library/openExternalUrl";
 
 /**
  * 訂單 store（同 useWallet 寫法）：我的訂單、池卡片、報告、報價都放這裡，
@@ -530,9 +531,6 @@ export async function fetchGuestWhatsAppUrl({ orderId, phoneNumber }) {
 export async function openGuestWhatsApp(params) {
   const url = await fetchGuestWhatsAppUrl(params);
   if (!url) return false;
-  const popup = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
-    ? null
-    : window.open(url, "_blank", "noopener,noreferrer");
-  if (!popup) window.location.href = url;
+  await openExternalUrl(url);
   return true;
 }
