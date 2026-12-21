@@ -20,6 +20,7 @@ export function Screen({
   onMenu,
   flat = false,
   subHeader = null,
+  onBack,
 }) {
   const router = useRouter();
   const session = useSession();
@@ -27,7 +28,8 @@ export function Screen({
   const registered = loggedIn && session.registered;
 
   function goBack() {
-    if (backHref) navigate(backHref, "replace");
+    if (onBack) onBack();
+    else if (backHref) navigate(backHref, "replace");
     else router.back();
   }
 

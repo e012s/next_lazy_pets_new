@@ -215,7 +215,7 @@ export function filterCompletedOrders(orders, { month, serviceId }) {
   return orders.filter((order) => {
     if (order.tab !== "done") return false;
     if (month != null && getServiceMonth(order) !== month) return false;
-    if (serviceId !== "all" && orderServiceFilterKey(order) !== serviceId)
+    if (serviceId != null && serviceId !== "all" && orderServiceFilterKey(order) !== serviceId)
       return false;
     return true;
   });

@@ -198,7 +198,7 @@ function ReportCaption({ caption }) {
   );
 }
 
-function ReportEntry({ entry }) {
+function ReportEntry({ entry, showDivider = true }) {
   const { open } = usePhotoBrowser();
   const sent = entry.sentAt ? `${entry.sentAt} 已發送` : null;
   const photos = reportEntryMedia(entry);
@@ -206,7 +206,7 @@ function ReportEntry({ entry }) {
   const multi = photos.length > 1;
 
   return (
-    <div className="border-t border-[#c6ccd2] pt-[14px] pb-[15px]">
+    <div className={`${showDivider ? "border-t border-[#c6ccd2] " : ""}pt-[14px] pb-[15px]`}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-[14px] font-bold leading-5 text-[#4d5257]">{entry.dateLabel}</p>
         {sent ? <p className="shrink-0 text-[12px] leading-[17px] text-[#797979]">{sent}</p> : null}
@@ -249,7 +249,7 @@ export function CompletedReportsCard({ title, entries, previewCount = 2, footerL
         <h3 className="pt-[18px] pb-1 text-[16px] font-bold leading-[23px] text-[#4d5257]">{title}</h3>
       ) : null}
       {preview.map((entry, index) => (
-        <ReportEntry key={`${entry.dateLabel}-p-${index}`} entry={entry} />
+        <ReportEntry key={`${entry.dateLabel}-p-${index}`} entry={entry} showDivider={Boolean(title) || index > 0} />
       ))}
       {rest.length ? (
         <>

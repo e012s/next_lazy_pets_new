@@ -9,5 +9,6 @@
   "loginSplash": "once",
   "loginMethod": "phone",
   "androidFcmEnabled": false,
-  "enableCardManagement": false
+  "enableCardManagement": false,
+  "braintreeTesting": true
 }

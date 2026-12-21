@@ -152,9 +152,14 @@ export const PROFILE_ENDPOINT = "retrieve_third_party_user_profile";
 export const HOME = "/";
 
 export const PUBLIC_AUTH_PATHS = new Set(["/login", "/verification"]);
+export const PUBLIC_LEGAL_PATHS = new Set(["/terms", "/privacy", "/wallet-terms"]);
 
 export function isPublicAuthPath(pathname) {
   return PUBLIC_AUTH_PATHS.has(normalizePathname(pathname));
+}
+
+export function isPublicLegalPath(pathname) {
+  return PUBLIC_LEGAL_PATHS.has(normalizePathname(pathname));
 }
 
 const SKILL_TO_ROLE = { 1: "repair", 2: "pet" };

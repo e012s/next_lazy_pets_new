@@ -14,7 +14,7 @@ import { Capacitor } from "@capacitor/core";
 import { useAppPathname } from "@/hooks/useUi";
 import { clearAuthStorage } from "@/library/preferences";
 import { readAppPathname } from "@/services/functionService";
-import { isPublicAuthPath } from "@/services/auth";
+import { isPublicAuthPath, isPublicLegalPath } from "@/services/auth";
 
 const SessionContext = createContext(null);
 
@@ -115,13 +115,13 @@ export function SessionProvider({ children }) {
   /** Dead / missing token → BFF already cleared the cookie; leave with replace (no history entry). */
   const expireSession = useCallback(() => {
     const where = pathname || readAppPathname();
-    if (isPublicAuthPath(where)) return;
+    if (isPublicAuthPath(where) || isPublicLegalPath(where)) return;
     void clearAuthStorage().then(() => router.replace("/login"));
   }, [router, pathname]);
 
   useEffect(() => {
     if (!pathname) return;
-    if (isPublicAuthPath(pathname)) {
+    if (isPublicAuthPath(pathname) || isPublicLegalPath(pathname)) {
       if (!sessionCache) primeSessionCache({ authenticated: false });
       return;
     }
@@ -139,10 +139,10 @@ export function SessionProvider({ children }) {
     function onResume() {
       if (document.visibilityState !== "visible") return;
       const where = readAppPathname();
-      if (!where || isPublicAuthPath(where)) return;
+      if (!where || isPublicAuthPath(where) || isPublicLegalPath(where)) return;
       loadSession().then((data) => {
         const current = readAppPathname();
-        if (!data || data.authenticated || !current || isPublicAuthPath(current)) return;
+        if (!data || data.authenticated || !current || isPublicAuthPath(current) || isPublicLegalPath(current)) return;
         expireSession();
       });
     }

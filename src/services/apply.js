@@ -376,6 +376,11 @@ function normalizeSkillItem(raw) {
   return {
     content,
     isNeedCert: raw.is_need_cert === true,
+    isNeedAddress:
+      raw.is_need_address === true ||
+      raw.is_need_address === 1 ||
+      raw.is_need_address === "1" ||
+      raw.is_need_address === "true",
   };
 }
 
@@ -548,12 +553,10 @@ export function applyBasicFieldsFromSession(session, global) {
     company:
       profile?.company_name != null ? String(profile.company_name).trim() : "",
     region: regionsFromProfile(profile, global),
-    address:
-      profile?.application?.address != null
-        ? String(profile.application.address).trim()
-        : profile?.address != null
-          ? String(profile.address).trim()
-          : "",
+    /* v1.13：申請中的地址優先，否則用 user.address */
+    address: String(
+      profile?.application?.address ?? profile?.address ?? "",
+    ).trim(),
     profilePreview: String(profile?.profile_image ?? "").trim(),
     profileFile: null,
     idFrontPreview: String(profile?.identity_card?.front ?? "").trim(),
@@ -810,6 +813,34 @@ export function buildPetSkillJson(catalog, form) {
     content.push({ title: capGroup.title, content: form.boardingCap });
   }
   return JSON.stringify([{ service: 2, content }]);
+}
+
+/** v1.13：選中的技能項有 is_need_address 時，address 必填 */
+export function petSelectionNeedsAddress(catalog, form) {
+  if (!catalog) return false;
+  const { visitGroup, boardingGroup, sizeGroup, capGroup, boardingService } =
+    catalog;
+  const services = form?.services ?? [];
+  const picked = [
+    [visitGroup, services],
+    [boardingGroup, services],
+    [sizeGroup, form?.sizes ?? []],
+    [capGroup, services.includes(boardingService) ? [form?.boardingCap] : []],
+  ];
+  return picked.some(([group, labels]) =>
+    (group?.items ?? []).some(
+      (item) => item?.isNeedAddress && labels.includes(item.content),
+    ),
+  );
+}
+
+export function repairSelectionNeedsAddress(serviceGroups, selectedServices) {
+  const picked = new Set(selectedServices ?? []);
+  return (serviceGroups ?? []).some((group) =>
+    (group.items ?? []).some(
+      (raw) => raw?.isNeedAddress && picked.has(itemLabel(raw)),
+    ),
+  );
 }
 
 export function repairSelectionNeedsCertificate(
@@ -1123,7 +1154,12 @@ export function validatePetApplyForm(session, form, catalog) {
   if (!basic.ok) return basic;
 
   if (!form.region?.length) return fail(APPLY_ERRORS.petRegion);
-  if (!String(form.address ?? "").trim()) return fail(APPLY_ERRORS.address);
+  if (
+    petSelectionNeedsAddress(catalog, form) &&
+    !String(form.address ?? "").trim()
+  ) {
+    return fail(APPLY_ERRORS.address);
+  }
   if (!form.services?.length) return fail(APPLY_ERRORS.petServices);
   if (!form.sizes?.length) return fail(APPLY_ERRORS.petSizes);
 
@@ -1165,7 +1201,12 @@ export function validateRepairApplyForm(session, form, serviceGroups) {
   if (!basic.ok) return basic;
 
   if (!form.region?.length) return fail(APPLY_ERRORS.repairRegion);
-  if (!String(form.address ?? "").trim()) return fail(APPLY_ERRORS.address);
+  if (
+    repairSelectionNeedsAddress(serviceGroups, form.services) &&
+    !String(form.address ?? "").trim()
+  ) {
+    return fail(APPLY_ERRORS.address);
+  }
   if (!form.services?.length) return fail(APPLY_ERRORS.repairServices);
 
   let check = validateApplyPersonalIntro(form);

@@ -1,6 +1,7 @@
 "use client";
 
 import { iconSrc } from "@/icons/sources";
+import { navigate } from "@/library/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useRef } from "react";
 import { InPageLoading } from "@/components/Loading";
@@ -22,6 +23,7 @@ import {
   emptyPetFormFromSession,
   petApplyCatalogFromSkills,
   petFormFromSession,
+  petSelectionNeedsAddress,
 } from "@/services/apply";
 
 const boardingPickupOptions = ["可以提供", "唔提供"];
@@ -319,7 +321,12 @@ export default function ApplyExpertPet() {
             </div>
           </fieldset>
           <label className="block">
-            <span className="mb-2.5 block text-[14px] leading-5 font-bold text-[#4d5257]">地址</span>
+            <span className="mb-2.5 block text-[14px] leading-5 font-bold text-[#4d5257]">
+              地址
+              {petSelectionNeedsAddress(catalog, form) ? (
+                <> <span className="font-normal text-[#d95959]">*</span></>
+              ) : null}
+            </span>
             <input
               className="h-12 w-full rounded-lg border border-[#c6ccd2] bg-white px-4 text-[14px] leading-5 font-normal outline-none placeholder:text-placeholder focus-visible:border-brand"
               value={address}
@@ -645,9 +652,9 @@ export default function ApplyExpertPet() {
             ) : null}
           </button>
           <span className="text-[#797979]">我同意</span>
-          <span className="text-[#0091b2]">服務條款</span>
+          <button type="button" className="text-[#0091b2]" onClick={(event) => { event.preventDefault(); event.stopPropagation(); try { sessionStorage.setItem("legal_from_app", "1"); } catch {} navigate("/terms"); }}>服務條款</button>
           <span className="text-[#797979]">及</span>
-          <span className="text-[#0091b2]">私隱政策</span>
+          <button type="button" className="text-[#0091b2]" onClick={(event) => { event.preventDefault(); event.stopPropagation(); try { sessionStorage.setItem("legal_from_app", "1"); } catch {} navigate("/privacy"); }}>私隱政策</button>
         </div>
         {error ? (
           <p role="alert" className="mt-3 text-[13px] leading-5 text-[#d95959]">

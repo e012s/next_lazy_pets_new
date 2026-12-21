@@ -59,14 +59,14 @@ export default function WalletSuccess({
           className="inline-flex h-12 w-full items-center justify-center gap-1 rounded-xl bg-brand px-4 text-[16px] font-bold leading-6 text-white transition active:bg-brand-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           返回報價
-          <span aria-hidden className="text-[16px] font-bold leading-none">
-            &gt;
-          </span>
+          <i className="f7-icons size-4" aria-hidden>
+            chevron_right
+          </i>
         </button>
         <button
           type="button"
           onClick={() => navigate("/balance", "replace")}
-          className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-brand bg-white px-4 text-[14px] font-medium leading-[21px] text-brand transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          className="inline-flex h-12 w-full items-center justify-center rounded-xl border border-brand bg-white px-4 text-[16px] font-bold leading-6 text-brand transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         >
           查看儲值金紀錄
         </button>

@@ -54,6 +54,10 @@ function fail(error, message) {
   return error?.response?.data ?? { status: false, message };
 }
 
+function withBraintreeTesting(form = {}) {
+  return appConfig.braintreeTesting === true ? { ...form, is_testing: true } : form;
+}
+
 /* ── 1. 啟動／登入／推播綁定 ── */
 
 export async function third_party_global(form = {}, locale) {
@@ -225,7 +229,7 @@ export async function retrieve_third_party_quotes(form = {}) {
 /** `page`、`per_page`；`with_client_token: 1` 多回 Braintree client token。 */
 export async function retrieve_third_party_wallet(form = {}) {
   try {
-    const res = await api.post("retrieve_third_party_wallet", form);
+    const res = await api.post("retrieve_third_party_wallet", withBraintreeTesting(form));
     return res.data;
   } catch (error) {
     return fail(error, "載入儲值金失敗");
@@ -235,7 +239,7 @@ export async function retrieve_third_party_wallet(form = {}) {
 /** `amount` 必須是 `top_up_options` 之一；`payment_method_nonce` 來自 Drop-in。 */
 export async function third_party_wallet_top_up(form) {
   try {
-    const res = await api.post("third_party_wallet_top_up", form);
+    const res = await api.post("third_party_wallet_top_up", withBraintreeTesting(form));
     return res.data;
   } catch (error) {
     return fail(error, "增值失敗");
@@ -332,7 +336,7 @@ export async function retrieve_third_party_order_detail(form) {
 /** v1.12 新增信用卡（保存到師傅自己的 Braintree 顧客）：`nonce`；`card_status` 選填（不傳＝備用，第一張自動預設）。 */
 export async function third_party_create_payment_method(form) {
   try {
-    const res = await api.post("third_party_create_payment_method", form);
+    const res = await api.post("third_party_create_payment_method", withBraintreeTesting(form));
     return res.data;
   } catch (error) {
     return fail(error, "新增信用卡失敗");
@@ -354,7 +358,7 @@ export async function third_party_wallet_check_promo_code(form) {
  */
 export async function third_party_update_payment_method(form) {
   try {
-    const res = await api.post("third_party_update_payment_method", form);
+    const res = await api.post("third_party_update_payment_method", withBraintreeTesting(form));
     return res.data;
   } catch (error) {
     return fail(error, "更新失敗");

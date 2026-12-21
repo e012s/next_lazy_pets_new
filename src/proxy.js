@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { clearAuthCookies } from "@/server/authCookies";
 import { WORKSPACE_TOKEN_COOKIE } from "@/server/lazyWorkspaceApi";
 import { sessionForToken } from "@/server/profile";
-import { HOME, isPublicAuthPath } from "@/services/auth";
+import { HOME, isPublicAuthPath, isPublicLegalPath } from "@/services/auth";
 
 /**
  * Cheap server guard: no token cookie → /login (redirect, no history entry).
@@ -12,7 +12,7 @@ import { HOME, isPublicAuthPath } from "@/services/auth";
  */
 export async function proxy(request) {
     const { pathname } = request.nextUrl;
-    if (pathname.startsWith("/api/"))
+    if (pathname.startsWith("/api/") || isPublicLegalPath(pathname))
         return NextResponse.next();
     const token = request.cookies.get(WORKSPACE_TOKEN_COOKIE)?.value ?? null;
     const publicPath = isPublicAuthPath(pathname);
@@ -34,5 +34,5 @@ function redirect(request, pathname) {
     return NextResponse.redirect(url);
 }
 export const config = {
-    matcher: ["/((?!_next/static|_next/image|images/|icons/|fonts/|favicon.ico).*)"],
+    matcher: ["/((?!_next/static|_next/image|images/|icons/|fonts/|pdf/|favicon.ico).*)"],
 };

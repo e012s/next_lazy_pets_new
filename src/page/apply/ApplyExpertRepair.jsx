@@ -1,6 +1,7 @@
 "use client";
 
 import { iconSrc } from "@/icons/sources";
+import { navigate } from "@/library/navigation";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useRef } from "react";
 import { InPageLoading } from "@/components/Loading";
@@ -25,6 +26,7 @@ import {
   emptyRepairFormFromSession,
   repairFormFromSession,
   repairServiceGroupsFromSkills,
+  repairSelectionNeedsAddress,
 } from "@/services/apply";
 
 function serviceContent(item) {
@@ -302,7 +304,12 @@ export default function ApplyExpertRepair() {
           </div>
         </fieldset>
         <label className="block">
-          <span className="mb-2.5 block text-[14px] leading-5 font-bold">地址</span>
+          <span className="mb-2.5 block text-[14px] leading-5 font-bold">
+            地址
+            {repairSelectionNeedsAddress(serviceGroups, services) ? (
+              <> <span className="font-normal text-[#d95959]">*</span></>
+            ) : null}
+          </span>
           <input className={applyFieldClass} value={address} placeholder="例：香港九龍尖沙咀彌敦道100號" onChange={(event) => patchForm({ address: event.target.value })} />
         </label>
       </div>
@@ -468,9 +475,9 @@ export default function ApplyExpertRepair() {
         ) : null}
         </button>
         <span className="font-normal text-muted">我同意</span>
-        <span className="font-normal text-brand">服務條款</span>
+        <button type="button" className="font-normal text-brand" onClick={(event) => { event.preventDefault(); event.stopPropagation(); try { sessionStorage.setItem("legal_from_app", "1"); } catch {} navigate("/terms"); }}>服務條款</button>
         <span className="font-normal text-muted">及</span>
-        <span className="font-normal text-brand">私隱政策</span>
+        <button type="button" className="font-normal text-brand" onClick={(event) => { event.preventDefault(); event.stopPropagation(); try { sessionStorage.setItem("legal_from_app", "1"); } catch {} navigate("/privacy"); }}>私隱政策</button>
       </div>
       {error ? (<p role="alert" className="mt-3 text-[13px] leading-5 font-normal text-alert">
         {error}

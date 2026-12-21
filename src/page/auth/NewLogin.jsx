@@ -377,7 +377,7 @@ function Register({ method, setMethod, phone, setPhone, email, setEmail, onSent,
               <span className="size-5 rounded-full border-[1.5px] border-[#c6ccd2] bg-white" />
             )}
             <span>
-              我同意 <span className="text-[#0091b2]">服務條款</span> 及 <span className="text-[#0091b2]">私隱政策</span>
+              我同意 <button type="button" className="text-[#0091b2]" onClick={(event) => { event.preventDefault(); event.stopPropagation(); try { sessionStorage.setItem("legal_from_app", "1"); } catch {} navigate("/terms"); }}>服務條款</button> 及 <button type="button" className="text-[#0091b2]" onClick={(event) => { event.preventDefault(); event.stopPropagation(); try { sessionStorage.setItem("legal_from_app", "1"); } catch {} navigate("/privacy"); }}>私隱政策</button>
             </span>
           </label>
           {errors.agree ? <span className="text-[12px] leading-[17px] text-[#d95959]">{errors.agree}</span> : null}

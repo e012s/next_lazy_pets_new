@@ -56,7 +56,7 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
   const [payReady, setPayReady] = useState(null);
 
 
-  const promoRaw = useSyncExternalStore(() => () => {}, () => {
+  const promoRaw = useSyncExternalStore(() => () => { }, () => {
     try {
       return sessionStorage.getItem("walletPromo") || "";
     } catch {
@@ -69,9 +69,10 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
     if (saved?.code && Number(saved.amount) === Number(amount) && Number.isFinite(Number(saved.payAmount))) {
       promo = { code: String(saved.code), payAmount: Number(saved.payAmount) };
     }
-  } catch {}
+  } catch { }
   const payAmount = promo ? promo.payAmount : amount;
   const freeByPromo = Boolean(promo) && payAmount <= 0;
+  const cardsLoading = !freeByPromo && payReady === null;
 
   /* 需要刷卡時先確認能取得 Braintree client token；取不到就停用付款按鈕 */
   useEffect(() => {
@@ -137,7 +138,7 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
     }
     try {
       sessionStorage.removeItem("walletPromo");
-    } catch {}
+    } catch { }
     applyWalletNumbers(res.data);
     loadWallet({ force: true });
     const query = new URLSearchParams({
@@ -198,6 +199,21 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
 
           <section className="mt-5">
             <h2 className="text-[15px] font-medium text-[#4d5257]">選擇付款方式</h2>
+            {cardsLoading ? (
+              <div
+                className="mt-3 flex flex-col items-center justify-center gap-3 rounded-2xl border border-[#e6e9ee] bg-white px-4 py-12"
+                aria-busy="true"
+                aria-live="polite"
+              >
+                <div
+                  className="size-8 animate-spin rounded-full border-2 border-[#e8ecef] border-t-brand"
+                  role="status"
+                  aria-label="載入中"
+                />
+                <p className="text-[14px] leading-5 text-[#797979]">正在載入付款方式</p>
+              </div>
+            ) : (
+              <>
             <fieldset className="mt-3 space-y-3">
               <legend className="sr-only">付款方式</legend>
               {methods.map((item) => {
@@ -210,8 +226,8 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
                 const radio = (
                   <span
                     className={"inline-flex size-5 shrink-0 items-center justify-center rounded-full border" + (selected
-                        ? " border-brand bg-brand text-white"
-                        : " border-[#cfd5dc] bg-white")}
+                      ? " border-brand bg-brand text-white"
+                      : " border-[#cfd5dc] bg-white")}
                     aria-hidden
                   >
                     {selected ? (
@@ -245,8 +261,8 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
                   </>
                 );
                 const cardClass = "rounded-2xl border bg-white transition" + (selected
-                    ? " border-2 border-brand"
-                    : " border-[#e6e9ee]");
+                  ? " border-2 border-brand"
+                  : " border-[#e6e9ee]");
                 if (!saved || !enableCardManagement) {
                   return (
                     <button
@@ -297,14 +313,19 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
               })}
             </fieldset>
 
-            <button
-              type="button"
-              className="mt-4 inline-flex items-center gap-1.5 text-[15px] font-medium text-brand"
-              onClick={() => setAddCardOpen(true)}
-            >
-              <img src={iconSrc["plus"]} alt="" aria-hidden className="inline-block object-contain size-4 text-brand" />
-              新增信用卡
-            </button>
+            {!freeByPromo ? (
+              <button
+                type="button"
+                className="mt-4 inline-flex items-center gap-1.5 text-[15px] font-medium text-brand"
+                onClick={() => setAddCardOpen(true)}
+              >
+                <img src={iconSrc["plus"]} alt="" aria-hidden className="inline-block object-contain size-4 text-brand" />
+                新增信用卡
+              </button>
+            ) : null}
+
+              </>
+            )}
 
             <label className="mt-5 flex items-start gap-2 text-[14px] text-[#797979]">
               <button
@@ -323,7 +344,18 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
               </button>
               <span>
                 我同意{" "}
-                <button type="button" className="font-medium text-brand">
+                <button
+                  type="button"
+                  className="font-medium text-brand"
+                  onClick={(event) => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    try {
+                      sessionStorage.setItem("legal_from_app", "1");
+                    } catch { }
+                    navigate("/wallet-terms");
+                  }}
+                >
                   儲值金條款
                 </button>
               </span>
