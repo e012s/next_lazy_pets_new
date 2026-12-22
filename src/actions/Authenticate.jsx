@@ -1,6 +1,7 @@
 "use client";
 
 import api from "@/library/Axios.jsx";
+import apiMedia from "@/library/AxiosMedia.jsx";
 import appConfig from "../../appconfig.json";
 import {
   clearAuthStorage,
@@ -150,28 +151,15 @@ export async function retrieve_third_party_skills({ service } = {}) {
   }
 }
 
-/** multipart（身份證／證書檔案）：網頁走 `/api/apply_third_parties` BFF，App 直接打 workspace。 */
 export async function apply_third_parties(formData) {
-  const native = isCapacitorApp();
-  const base = native
-    ? `${appConfig.apiBaseUrl.replace(/\/$/, "")}/apply_third_parties`
-    : "/api/apply_third_parties";
   try {
-    const token = native ? await loadToken() : null;
-    if (native && !token) return { status: false, message: "未登入" };
-    const res = await fetch(`${base}?locale=${encodeURIComponent(loadLocale())}`, {
-      method: "POST",
-      credentials: native ? "omit" : "same-origin",
-      headers: native ? { token } : undefined,
-      body: formData,
-    });
-    const json = await res.json();
-    if (!res.ok && json?.status !== true) {
-      return { status: false, message: json?.message ?? "申請提交失敗" };
+    if (isCapacitorApp() && !(await loadToken())) {
+      return { status: false, message: "未登入" };
     }
-    return json;
+    const res = await apiMedia.post("apply_third_parties", formData);
+    return res.data;
   } catch (error) {
-    return { status: false, message: error instanceof Error ? error.message : "申請提交失敗" };
+    return fail(error, "申請提交失敗");
   }
 }
 
@@ -267,10 +255,15 @@ export async function third_party_start_online_order(form) {
   }
 }
 
-/** `order_id`、`message`、`photos`（base64 data URL 陣列；/api 代理只轉 JSON）。 */
 export async function third_party_store_order_report(form) {
+  const multipart = typeof FormData !== "undefined" && form instanceof FormData;
   try {
-    const res = await api.post("third_party_store_order_report", form);
+    if (multipart && isCapacitorApp() && !(await loadToken())) {
+      return { status: false, message: "未登入" };
+    }
+    const res = multipart
+      ? await apiMedia.post("third_party_store_order_report", form)
+      : await api.post("third_party_store_order_report", form);
     return res.data;
   } catch (error) {
     return fail(error, "上傳報告失敗");
@@ -315,7 +308,6 @@ export async function retrieve_third_party_income(form = {}) {
   }
 }
 
-/** 師傅主頁：名稱、下一單、本月收入、待完成、儲值金、即將服務、待處理。 */
 export async function retrieve_third_party_main_page(form = {}) {
   try {
     const res = await api.post("retrieve_third_party_main_page", form);

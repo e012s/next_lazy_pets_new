@@ -6,9 +6,11 @@ import { iconSrc } from "@/icons/sources";
 import { ReviewStarRow } from "@/components/orders/ReviewStars";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
-import { mediaItemSources, VideoThumbnail, videoRe } from "@/components/orders/dailyLogMedia";
+import { mediaOpenSources, VideoThumbnail, videoRe } from "@/components/orders/dailyLogMedia";
 import { FreeMode } from "swiper/modules";
 import { Swiper, SwiperSlide } from "swiper/react";
+
+import { reportsCollapsedFooterLabel } from "@/services/orders";
 
 import "swiper/css";
 
@@ -18,9 +20,6 @@ const detailFadeMotion = `transition-opacity ${detailEase} motion-reduce:transit
 const chevronMotion = `transition-transform ${detailEase} motion-reduce:transition-none motion-reduce:duration-0`;
 
 export const completedCardClass = "rounded-[8px] border border-[#c6ccd2] bg-white";
-
-export const completedContactBtnClass =
-  "inline-flex h-12 w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[23px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-50";
 
 const rowIcon = {
   pet: "animal",
@@ -99,7 +98,7 @@ export function CompletedReviewCard({ review }) {
 
   return (
     <section className={`${completedCardClass} px-5 py-5`}>
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h3 className="text-[16px] font-bold leading-[23px] text-[#4d5257]">客人評價</h3>
         {stars ? <ReviewStarRow count={stars} labelled /> : null}
       </div>
@@ -147,9 +146,9 @@ function reportEntryMedia(entry) {
   }));
 }
 
-function ReportPhotoThumb({ item, sources, index, className, onOpen }) {
+function ReportPhotoThumb({ item, media, index, className, onOpen }) {
   const src = item.src || SAMPLE_REPORT_PHOTO;
-  const list = sources.length ? sources : [src];
+  const list = media?.length ? mediaOpenSources(media) : [{ src, isVideo: item.type === "video" || videoRe.test(src) }];
   const isVideo = item.type === "video" || videoRe.test(src);
   return (
     <button
@@ -159,7 +158,7 @@ function ReportPhotoThumb({ item, sources, index, className, onOpen }) {
       className={`relative block overflow-hidden rounded-[6px] p-0 ${className}`}
     >
       {isVideo ? (
-        <VideoThumbnail src={src} duration={item.duration} playIconClass="size-8" />
+        <VideoThumbnail src={src} duration={item.duration} />
       ) : (
         <img src={src} alt="" className="size-full object-cover" />
       )}
@@ -169,7 +168,6 @@ function ReportPhotoThumb({ item, sources, index, className, onOpen }) {
 
 function ReportPhotoSwiper({ media }) {
   const { open } = usePhotoBrowser();
-  const sources = mediaItemSources(media);
   return (
     <div className="mt-2 overflow-hidden">
       <Swiper
@@ -181,7 +179,7 @@ function ReportPhotoSwiper({ media }) {
       >
         {media.map((item, index) => (
           <SwiperSlide key={`${item.src ?? "ph"}-${index}`} className="!h-auto !w-[100px]">
-            <ReportPhotoThumb item={item} sources={sources} index={index} onOpen={open} className={reportThumbClass} />
+            <ReportPhotoThumb item={item} media={media} index={index} onOpen={open} className={reportThumbClass} />
           </SwiperSlide>
         ))}
       </Swiper>
@@ -200,16 +198,23 @@ function ReportCaption({ caption }) {
 
 function ReportEntry({ entry, showDivider = true }) {
   const { open } = usePhotoBrowser();
-  const sent = entry.sentAt ? `${entry.sentAt} 已發送` : null;
   const photos = reportEntryMedia(entry);
-  const sources = mediaItemSources(photos);
   const multi = photos.length > 1;
+  const sentLine =
+    entry.footerTime ?? (entry.sentAt ? `${entry.sentAt} 已發送` : null);
 
   return (
-    <div className={`${showDivider ? "border-t border-[#c6ccd2] " : ""}pt-[14px] pb-[15px]`}>
+    <div className={`${showDivider ? "border-t border-[#c6ccd2] " : ""}${showDivider ? "pt-[14px] " : "pt-0 "}pb-[15px]`}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[14px] font-bold leading-5 text-[#4d5257]">{entry.dateLabel}</p>
-        {sent ? <p className="shrink-0 text-[12px] leading-[17px] text-[#797979]">{sent}</p> : null}
+        <div>
+          <p className="text-[14px] font-bold leading-5 text-[#4d5257]">{entry.dateLabel}</p>
+          {entry.withdrawn ? (
+            <p className="mt-0.5 text-[12px] leading-normal text-[#797979]">已撤回</p>
+          ) : null}
+        </div>
+        {sentLine ? (
+          <p className="shrink-0 text-[12px] leading-[17px] text-[#797979]">{sentLine}</p>
+        ) : null}
       </div>
       {multi ? (
         <>
@@ -220,7 +225,7 @@ function ReportEntry({ entry, showDivider = true }) {
         <div className="mt-2 flex items-start gap-2.5">
           <ReportPhotoThumb
             item={photos[0]}
-            sources={sources}
+            media={photos}
             index={0}
             onOpen={open}
             className={reportThumbClass}
@@ -232,6 +237,9 @@ function ReportEntry({ entry, showDivider = true }) {
           <ReportCaption caption={entry.caption} />
         </div>
       ) : null}
+      {entry.guestRead ? (
+        <p className="mt-2 text-right text-[12px] leading-normal text-[#797979]">客人已讀</p>
+      ) : null}
     </div>
   );
 }
@@ -242,14 +250,15 @@ export function CompletedReportsCard({ title, entries, previewCount = 2, footerL
   const list = entries ?? [];
   const preview = expandable ? list.slice(0, previewCount) : list;
   const rest = expandable ? list.slice(previewCount) : [];
+  const expandHint = footerLabel || reportsCollapsedFooterLabel(rest);
 
   return (
     <section className={`${completedCardClass} px-5`}>
       {title ? (
-        <h3 className="pt-[18px] pb-1 text-[16px] font-bold leading-[23px] text-[#4d5257]">{title}</h3>
+        <h3 className="py-[18px] text-[16px] font-bold leading-[23px] text-[#4d5257]">{title}</h3>
       ) : null}
       {preview.map((entry, index) => (
-        <ReportEntry key={`${entry.dateLabel}-p-${index}`} entry={entry} showDivider={Boolean(title) || index > 0} />
+        <ReportEntry key={`${entry.dateLabel}-p-${index}`} entry={entry} showDivider={index > 0} />
       ))}
       {rest.length ? (
         <>
@@ -264,9 +273,11 @@ export function CompletedReportsCard({ title, entries, previewCount = 2, footerL
             type="button"
             aria-expanded={open}
             onClick={() => setOpen((current) => !current)}
-            className="flex w-full items-center justify-between gap-2 py-3 text-left"
+            className={`flex w-full items-center gap-2 border-t border-[#c6ccd2] py-3 text-left ${open ? "justify-end" : "justify-between"}`}
           >
-            <span className="text-[14px] leading-5 text-[#797979]">{footerLabel}</span>
+            {!open ? (
+              <span className="text-[14px] leading-5 text-[#797979]">{expandHint}</span>
+            ) : null}
             <span className="inline-flex shrink-0 items-center gap-1 text-[14px] leading-5 text-[#0091b2]">
               {open ? "收起" : "展開"}
               <span
@@ -323,6 +334,6 @@ export function CompletedInfoCard({ rows }) {
 
 export function CompletedContactButton({ orderId, phoneNumber }) {
   return (
-    <ContactGuestLink orderId={orderId} phoneNumber={phoneNumber} className={completedContactBtnClass} />
+    <ContactGuestLink orderId={orderId} phoneNumber={phoneNumber} className="inline-flex h-12 w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[23px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:opacity-50" />
   );
 }

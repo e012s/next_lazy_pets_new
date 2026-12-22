@@ -13,13 +13,96 @@ export function resolveListReview(doneList) {
     return { stars: review, text: reviewText ?? "" };
   }
   if (review && typeof review === "object") {
-    return {
-      stars: review.stars ?? 0,
-      text: review.text ?? reviewText ?? "",
-    };
+    let stars = Number(review.rating);
+    if (!Number.isFinite(stars)) stars = Number(review.stars);
+    if (!Number.isFinite(stars)) stars = 0;
+
+    let body = text(review.comment);
+    if (!body) body = text(review.text);
+    if (!body && reviewText) body = String(reviewText);
+
+    const tags = Array.isArray(review.tags) ? review.tags : undefined;
+    return { stars, text: body, tags };
   }
   if (reviewText) return { stars: 0, text: reviewText };
   return null;
+}
+
+/** `review.created_at` → `YYYY/MM/DD`（詳情客人評價用） */
+export function formatReviewDate(createdAt) {
+  const raw = text(createdAt);
+  if (!raw) return "";
+  const slash = raw.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/);
+  if (slash) {
+    return `${slash[1]}/${String(Number(slash[2])).padStart(2, "0")}/${String(Number(slash[3])).padStart(2, "0")}`;
+  }
+  const ms = Date.parse(raw.replace(" ", "T"));
+  if (Number.isFinite(ms)) {
+    const d = new Date(ms);
+    return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}`;
+  }
+  return "";
+}
+
+/** 訂單詳情 API `review`（rating、tags、comment、created_at）→ 評價卡 */
+export function reviewCardFromAssignment(assignment) {
+  const raw = assignment?.raw;
+  const rev = raw?.review ?? assignment?.doneList?.review;
+  if (!rev || typeof rev !== "object") return null;
+  const stars = Number(rev.rating ?? rev.stars ?? 0);
+  const comment = text(rev.comment ?? rev.text);
+  const tags = Array.isArray(rev.tags) ? rev.tags.map((t) => text(t)).filter(Boolean) : [];
+  if (!stars && !comment && !tags.length) return null;
+  const author = text(assignment?.contactName ?? raw?.customer_name);
+  const date = formatReviewDate(rev.created_at ?? rev.date);
+  return {
+    stars,
+    text: comment,
+    tags: tags.length ? tags : undefined,
+    author: author || undefined,
+    date: date || undefined,
+  };
+}
+
+/** 已完成訂單詳情頁評價（API 優先，含標籤與「客人 · 日期」） */
+export function resolveCompletedPageReview(assignment) {
+  const fromApi = reviewCardFromAssignment(assignment);
+  if (fromApi) return fromApi;
+  const done = assignment?.doneList;
+  const legacy = resolveListReview(done);
+  if (legacy && (legacy.stars || legacy.text || legacy.tags?.length)) {
+    const r = done?.review;
+    const tags = legacy.tags ?? (Array.isArray(done?.reviewTags) ? done.reviewTags : undefined);
+    return {
+      stars: legacy.stars,
+      text: legacy.text,
+      tags,
+      author: assignment.contactName || done?.reviewAuthor || undefined,
+      date: (() => {
+        const d = formatReviewDate(done?.reviewDate ?? r?.created_at ?? r?.date);
+        return d || undefined;
+      })(),
+    };
+  }
+  return { empty: true };
+}
+
+/** `completed_date` 所在月的翌月 7 號 → `YYYY/MM/07`。 */
+function payoutDateNextMonth7th(reference) {
+  const raw = text(reference);
+  const iso = raw.replace(/\//g, "-");
+  const day = iso.slice(0, 10);
+  const parsed = Date.parse(day.length === 10 ? `${day}T12:00:00` : iso.replace(" ", "T"));
+  if (!Number.isFinite(parsed)) return "—";
+  const base = new Date(parsed);
+  const payout = new Date(base.getFullYear(), base.getMonth() + 1, 7);
+  return `${payout.getFullYear()}/${String(payout.getMonth() + 1).padStart(2, "0")}/07`;
+}
+
+/** 發放日：僅用 `completed_date`；沒有則「—」。 */
+export function payoutDateLabel(completedDate) {
+  if (!text(completedDate)) return "—";
+  return payoutDateNextMonth7th(completedDate);
 }
 
 /** @param {number | { stars?: number; text?: string; reviewText?: string } | null | undefined} review */
@@ -102,12 +185,7 @@ export function petReportFields(a) {
     headerTitle: reportScreenTitle(petShortTitle(a)),
     bannerWhen: bannerWhen || time,
     statusBadge: a.status === "done" ? "已完成" : a.badge ?? "進行中",
-    bannerDetail: [
-      `${breed ?? ""}${name ?? ""}`,
-      size,
-      shortPlace,
-      a.payMain ? `服務酬勞 ${a.payMain}` : null,
-    ]
+    bannerDetail: [breed && name ? `${breed}${name}` : breed || name, size, shortPlace]
       .filter(Boolean)
       .join(" ・ "),
     startedAt:
@@ -116,8 +194,9 @@ export function petReportFields(a) {
         : a.id === "CL52345"
         ? "09:02"
         : time.match(/\d{2}:\d{2}/)?.[0] ?? "09:00",
-    photoSectionTitle: "上載相片",
-    photoHint: "客人即時見到",
+    photoSectionTitle: "上載相片／影片",
+    photoRangeLabel: "（3–4 個，必填）",
+    photoHint: "客人即時見到 · 影片最大 15MB",
     photoLabels: ["相片", "相片", "相片", "相片"],
     messageLabel: "給客人留言",
     messagePlaceholder: "例如：今日好精神，行咗45分鐘，飲水正常。",
@@ -125,7 +204,7 @@ export function petReportFields(a) {
       a.id === "CL52345"
         ? "多多今日好精神，行咗45分鐘，飲水正常，落樓下公園同小狗玩咗一陣！"
         : "",
-    footerHint: "一擊：發送相片 + 留言俾客人 → 訂單完成 → 入下月 7 號結算",
+    footerHint: "客人即時收到\n訂單完成後，入下月 7 號結算",
     backHref: "/orders",
     readOnly: a.status === "done",
     initialPhotos: a.id === "CL52345" ? 2 : 0,
@@ -165,7 +244,7 @@ export function repairReportFields(o) {
       .join(" ・ "),
     startedAt: o.id === "CL52380" ? "14:05" : m?.[4] ?? "09:00",
     photoSectionTitle: "完工相片",
-    photoHint: "建議：安裝前 / 安裝後 / 型號標籤",
+    photoHint: "建議：安裝前 / 安裝後 / 型號標籤 · 影片最大 15MB",
     photoLabels: ["安裝前", "安裝後", "型號標籤", "其他"],
     messageLabel: "完工說明",
     messagePlaceholder: "例如：已更換 1.5 匹分體機，試機正常。",
@@ -276,7 +355,7 @@ function inferPetKind(group) {
   const blob = `${text(group.group_title)} ${text(group.service_item)} ${text(
     group.service_name,
   )}`;
-  if (/寄宿|寄養/.test(blob)) return "boarding";
+  if (/寄宿|寄養|過夜/.test(blob)) return "boarding";
   if (/美容|沖涼|修剪/.test(blob)) return "groom";
   return "walk";
 }
@@ -477,12 +556,65 @@ export function mapRepairOrderGroupToJob(group) {
 /** 我的訂單 tab → API `tab` */
 export const MY_ORDER_TAB_NO = { today: 1, upcoming: 2, done: 3 };
 
-function petLine(pet) {
+function petLine(pet, full = false) {
   if (!pet || typeof pet !== "object") return "";
-  return [pet.name, pet.type_label || pet.type, pet.breed, pet.size_label || pet.size]
+  const size = [pet.size_label || pet.size, pet.weight ? pet.weight + "kg" : ""]
     .map(text)
     .filter(Boolean)
+    .join(" ");
+  const parts = [pet.name, pet.type_label || pet.type, pet.breed, full ? size : pet.size_label || pet.size];
+  if (full) parts.push(pet.age ? pet.age + "歲" : "", pet.gender_label, pet.sterilization_label);
+  return parts.map(text).filter(Boolean).join(" · ");
+}
+
+/** 額外項目：extra_services[]（extra_service_name）或 extras 文字 */
+function extrasText(o) {
+  if (Array.isArray(o.extra_services)) {
+    const names = o.extra_services
+      .map((e) => text(typeof e === "object" && e ? e.extra_service_name : e))
+      .filter(Boolean);
+    if (names.length) return names.join(" · ");
+  }
+  return Array.isArray(o.extras) ? o.extras.map(text).filter(Boolean).join(" · ") : text(o.extras);
+}
+
+/** 訂單總額後的「（含…）」：includes（字串或陣列），沒有就用 extra_services 名稱 */
+function feeIncludesText(o) {
+  const list = Array.isArray(o.includes)
+    ? o.includes
+    : text(o.includes)
+      ? text(o.includes).split(/\s*[·、,，]\s*/)
+      : Array.isArray(o.extra_services)
+        ? o.extra_services.map((e) => (typeof e === "object" && e ? e.extra_service_name : e))
+        : [];
+  return list
+    .map((v) => text(typeof v === "object" && v ? v.extra_service_name ?? v.name : v))
+    .filter(Boolean)
     .join(" · ");
+}
+
+/** 寵物詳情資料行（v1.13 retrieve_third_party_order_detail），沒有的欄位不顯示 */
+function petDetailRows(o, notes, boarding) {
+  const pet = o.pet && typeof o.pet === "object" ? o.pet : {};
+  const personality = text(o.personality) || (Array.isArray(pet.personality_tags) && pet.personality_tags.length
+    ? pet.personality_tags.map(text).filter(Boolean).join(" · ")
+    : text(pet.personality));
+  const health = [o.health || pet.health, pet.medication].map(text).filter(Boolean).join(" · ");
+  const emergency = [o.emergency_name || pet.emergency_name, o.emergency_phone || pet.emergency_phone].map(text).filter(Boolean).join(" · ");
+  const rows = [
+    ["pet", "寵物資料", petLine(pet, true)],
+    ["heart", "性格", personality],
+    ["health", "健康狀況", health],
+    ["vet", "指定獸醫", text(o.vet) || text(pet.vet_clinic)],
+    ["phone", "緊急聯絡人", emergency],
+    ["pin", boarding ? "寄宿地址" : "服務地址", text(o.address)],
+    ["pin", "接送地址", text(o.pickup_address) || text(o.detail?.pickup_address)],
+    ["plus", "額外項目", extrasText(o)],
+  ];
+  return [
+    ...rows.filter(([, , value]) => value).map(([icon, label, value]) => ({ icon, label, value })),
+    ...notes.map(([label, v]) => ({ icon: "plus", label, value: text(v) })),
+  ];
 }
 
 function monthOf(date) {
@@ -543,9 +675,7 @@ export function mapMyOrder(o, tab = "today") {
     detailLayout:
       kind === "repair"
         ? "repair"
-        : kind === "boarding"
-        ? "boarding"
-        : "default",
+        : "boarding",
     title,
     code: `#${o.order_id}`,
     subtitle: pet || text(o.service_item),
@@ -575,13 +705,18 @@ export function mapMyOrder(o, tab = "today") {
     contactName: text(o.customer_name),
     contactPhone:
       text(o.customer_phone) || (service === 1 ? text(o.contact_phone) : ""),
-    detailRows: [
-      ...(pet ? [{ icon: "pet", label: "寵物資料", value: pet }] : []),
-      ...notes.map(([label, v]) => ({ icon: "plus", label, value: text(v) })),
-    ],
+    detailRows:
+      kind === "repair"
+        ? [
+            ...(pet ? [{ icon: "pet", label: "寵物資料", value: pet }] : []),
+            ...notes.map(([label, v]) => ({ icon: "plus", label, value: text(v) })),
+          ]
+        : petDetailRows(o, notes, kind === "boarding"),
     fee: hasIncome
       ? {
-          orderTotalLabel: "訂單總額",
+          orderTotalLabel: feeIncludesText(o)
+            ? "訂單總額（含" + feeIncludesText(o) + "）"
+            : "訂單總額",
           orderTotal: Number(o.fees) || 0,
           income: Number(o.income) || 0,
           incomeLabel: "你的收入",
@@ -596,6 +731,10 @@ export function mapMyOrder(o, tab = "today") {
     serviceMonth: monthOf(o.completed_date) ?? monthOf(o.service_date),
     reportCount: Number(o.report_count) || 0,
     logsComplete: typeof o.logs_complete === "boolean" ? o.logs_complete : null,
+    /* v1.13 訂單詳情 can_start／can_report／can_complete；列表沒有這些欄位時為 null */
+    canStart: detailFlag(o.can_start),
+    canReport: detailFlag(o.can_report),
+    canComplete: detailFlag(o.can_complete),
     metaLines: [schedule].filter(Boolean),
     quoteMain: "—",
     quoteBudget: budget ? `客人預算 ${budget}` : "",
@@ -609,6 +748,7 @@ export function mapMyOrder(o, tab = "today") {
           scheduleLine: text(o.completed_date) || schedule,
           reportsSent: Number(o.report_count) || 0,
           payMain,
+          payNote: payoutDateLabel(o.completed_date),
           /* v1.9 review：rating、tags、comment、created_at */
           review:
             o.review && typeof o.review === "object"
@@ -675,6 +815,17 @@ export function quoteCustomerMessage(q) {
   return text(q?.message ?? q?.note ?? q?.remark);
 }
 
+/** 單筆報告的相片 + 影片（API：photos[]、videos[]） */
+export function reportRowMedia(r) {
+  const photos = (Array.isArray(r?.photos) ? r.photos : [])
+    .filter((src) => typeof src === "string" && src.trim())
+    .map((src) => ({ type: "photo", src: src.trim() }));
+  const videos = (Array.isArray(r?.videos) ? r.videos : [])
+    .filter((src) => typeof src === "string" && src.trim())
+    .map((src) => ({ type: "video", src: src.trim() }));
+  return [...photos, ...videos];
+}
+
 /** 報告（retrieve_third_party_order_reports）→ 寄宿每日日誌（用 created_at 自己分日） */
 function localDay(value) {
   const d = new Date(text(value).replace(" ", "T"));
@@ -711,7 +862,7 @@ export function reportsToLogs(
     byDay.get(day).push(r);
   }
   const days = [...byDay.entries()].sort(([a], [b]) => (a < b ? 1 : -1));
-  const todayUpdated = (byDay.get(today) ?? []).some((r) => !r.withdrawn);
+  const todayUpdated = (byDay.get(today) ?? []).some((r) => !isReportWithdrawn(r));
   const pending =
     pendingToday && !todayUpdated
       ? [{ dateLabel: dayLabel(today, today), badge: "待更新", pending: true }]
@@ -720,9 +871,7 @@ export function reportsToLogs(
     days.map(([day, list]) => ({
       dateLabel: dayLabel(day, today),
       badge: `已更新 ${list.length} 次`,
-      media: list.flatMap((r) =>
-        (r.photos ?? []).map((src) => ({ type: "photo", src })),
-      ),
+      media: list.flatMap((r) => reportRowMedia(r)),
       body: list
         .map((r) => text(r.message))
         .filter(Boolean)
@@ -762,7 +911,7 @@ function nightsToLogs(nights, { pendingToday = false, logDue } = {}) {
     }))
     .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
   const todayRow = rows.find((r) => r.isToday || r.day === today);
-  const todayUpdated = (todayRow?.list ?? []).some((r) => !r.withdrawn);
+  const todayUpdated = (todayRow?.list ?? []).some((r) => !isReportWithdrawn(r));
   const due =
     logDue === true || logDue === 1
       ? true
@@ -786,9 +935,7 @@ function nightsToLogs(nights, { pendingToday = false, logDue } = {}) {
     out.push({
       dateLabel: dayLabel(row.day, today),
       badge: `已更新 ${row.list.length} 次`,
-      media: row.list.flatMap((r) =>
-        (r.photos ?? []).map((src) => ({ type: "photo", src })),
-      ),
+      media: row.list.flatMap((r) => reportRowMedia(r)),
       body: row.list
         .map((r) => text(r.message))
         .filter(Boolean)
@@ -865,19 +1012,108 @@ export function poolDetailModel(group) {
   };
 }
 
-/** 報告（retrieve_third_party_order_reports）→ 已完成頁報告卡 entries */
+export function isReportWithdrawn(r) {
+  return r?.withdrawn === true || r?.withdrawn === 1;
+}
+
+function reportCreatedTimeLabel(createdAt) {
+  const at = text(createdAt);
+  const ms = Date.parse(at.replace(" ", "T"));
+  if (Number.isFinite(ms)) return formatStartedClock(ms);
+  const m = at.match(/(\d{2}:\d{2})/);
+  return m ? m[1] : "";
+}
+
+/** 單筆報告 → 日誌／報告卡 entry（含 withdrawn、已傳送、客人已讀） */
+function mapReportToLogEntry(r, today) {
+  const media = reportRowMedia(r);
+  const time = reportCreatedTimeLabel(r.created_at);
+  return {
+    id: r.id,
+    dateLabel: dayLabel(localDay(r.created_at), today),
+    withdrawn: isReportWithdrawn(r),
+    guestRead: Boolean(text(r.read_at)),
+    footerTime: time ? `${time} 已傳送` : "已傳送",
+    photoCount: media.length,
+    media,
+    caption: text(r.message),
+    body: text(r.message) ? `「${text(r.message)}」` : "",
+    sortAt: Date.parse(text(r.created_at).replace(" ", "T")) || 0,
+  };
+}
+
+/** 報告卡「展開」左側：收起區間日期 + 份數（例：9月27日 – 9月28日 · 2 份） */
+export function reportsCollapsedFooterLabel(entries) {
+  const list = (entries ?? []).filter(Boolean);
+  if (!list.length) return "";
+  const rows = list
+    .map((e) => {
+      const m = String(e.dateLabel ?? "").match(/(\d{1,2})月(\d{1,2})日/);
+      const short = m ? `${Number(m[1])}月${Number(m[2])}日` : "";
+      const ms = Number(e.sortAt) || 0;
+      return short ? { ms, short } : null;
+    })
+    .filter(Boolean);
+  if (!rows.length) return `${list.length} 份`;
+  rows.sort((a, b) => (a.ms !== b.ms ? a.ms - b.ms : a.short.localeCompare(b.short, "zh-Hant")));
+  const first = rows[0].short;
+  const last = rows[rows.length - 1].short;
+  const range = first === last ? first : `${first} – ${last}`;
+  return `${range} · ${list.length} 份`;
+}
+
+/** 已完成訂單報告列表（最新在上） */
 export function reportsToEntries(reports) {
-  return [...(reports ?? [])].reverse().map((r) => {
-    const at = text(r.created_at);
-    const photos = Array.isArray(r.photos) ? r.photos : [];
-    return {
-      dateLabel: at.slice(0, 10) || "—",
-      sentAt: at.slice(11, 16),
-      photoCount: photos.length,
-      media: photos.map((src) => ({ type: "photo", src })),
-      caption: text(r.message),
-    };
-  });
+  const today = localDay(new Date().toISOString());
+  return [...(reports ?? [])]
+    .sort((a, b) => {
+      const ta = Date.parse(text(a.created_at).replace(" ", "T")) || 0;
+      const tb = Date.parse(text(b.created_at).replace(" ", "T")) || 0;
+      return tb - ta;
+    })
+    .map((r) => mapReportToLogEntry(r, today));
+}
+
+/** 寄宿進行中「每日相片日誌」（每筆報告一列，最新在上） */
+export function reportsToDailyEntries(reports) {
+  return reportsToEntries(reports);
+}
+
+/** 報告區塊標題（設計：「每日相片日誌 · 4 份」／「已發送報告」） */
+export function reportsSectionTitle(kind, count) {
+  const n = Number(count) || 0;
+  if (n <= 0) return "";
+  if (kind === "boarding") return `每日相片日誌 · ${n} 份`;
+  if (n === 1) return "已發送報告";
+  return `已發送報告 · ${n} 份`;
+}
+
+/** 寄宿詳情頁「每日相片日誌」列表（待更新 + 各筆報告） */
+export function boardingDailyLogs(
+  reports,
+  { pendingToday = false, loading = false, detail = null } = {},
+) {
+  const today = localDay(new Date().toISOString());
+  /* v1.13 detail.nights[]：今日那一晚自己上傳的日誌；沒有 nights 時按 created_at 判斷 */
+  const nights =
+    detail && typeof detail === "object" && Array.isArray(detail.nights) ? detail.nights : null;
+  const todayNight = nights?.find(
+    (n) => n && (n.is_today === true || n.is_today === 1 || text(n.service_date).replaceAll("/", "-").slice(0, 10) === today),
+  );
+  const updatedToday = todayNight
+    ? (Array.isArray(todayNight.reports) ? todayNight.reports : []).some((r) => !isReportWithdrawn(r))
+    : (reports ?? []).some(
+        (r) => !isReportWithdrawn(r) && localDay(r.created_at) === today,
+      );
+  /* v1.13 detail.log_due：有就跟它（與紅卡提示一致），否則沿用上面的判斷 */
+  const logDue = detailFlag(detail?.log_due);
+  const pending = logDue ?? !updatedToday;
+  const logs = [];
+  if (pendingToday && !loading && pending) {
+    logs.push({ dateLabel: dayLabel(today, today), badge: "待更新", pending: true });
+  }
+  logs.push(...reportsToDailyEntries(reports));
+  return logs;
 }
 
 /* ── 單張訂單詳情（v1.11 retrieve_third_party_order_detail）→ 現有詳情頁資料 ── */

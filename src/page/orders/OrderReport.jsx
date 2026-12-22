@@ -4,7 +4,13 @@ import { InPageLoading } from "@/components/Loading";
 import { Screen } from "@/components/Screen";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import ServiceReport from "@/components/ServiceReport";
-import { petReportFields, petShortTitle, repairReportFields, reportScreenTitle } from "@/services/orders";
+import {
+  petReportFields,
+  petShortTitle,
+  repairReportFields,
+  reportRowMedia,
+  reportScreenTitle,
+} from "@/services/orders";
 import {
   completeMyOrder,
   submitMyOrderReport,
@@ -54,9 +60,14 @@ export default function OrderReport({ id }) {
   }
 
   const assignment = applyService(order);
-  const photos = reports.list.flatMap((r) => r.photos ?? []);
+  /* 只讀檢視：相片 + 影片（API reports[].photos[]、videos[]），影片以網址副檔名辨識 */
+  const photos = reports.list.flatMap((r) => reportRowMedia(r).map((m) => m.src));
   const live = {
-    onSubmit: (payload) => reportAndComplete(assignment.id, payload, assignment.logsComplete),
+    onSubmit: (payload) =>
+      /* v1.13 訂單詳情 can_report：已指派給自己時為 true；沒有此欄位時照舊 */
+      assignment.canReport === false
+        ? Promise.resolve({ status: false, message: "此訂單暫時不能提交報告。" })
+        : reportAndComplete(assignment.id, payload, assignment.logsComplete),
     initialPhotoUrls: done && photos.length ? photos : undefined,
     confirm: done
       ? undefined
@@ -73,10 +84,11 @@ export default function OrderReport({ id }) {
       <ServiceReport
         key={key}
         variant="repair"
+        allowVideo
         {...repairReportFields({ ...assignment, pay: assignment.pay ?? assignment.payMain })}
         {...live}
       />
     );
   }
-  return <ServiceReport key={key} variant="pet" {...petReportFields(assignment)} {...live} />;
+  return <ServiceReport key={key} variant="pet" allowVideo {...petReportFields(assignment)} {...live} />;
 }

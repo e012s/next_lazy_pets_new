@@ -2,11 +2,36 @@
 import { useState } from "react";
 import { navigate } from "@/library/navigation";
 import { iconSrc } from "@/icons/sources";
-import ConfirmDialog from "@/components/ConfirmDialog";
+import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
+import { ReportSubmitPreview } from "@/components/orders/ReportSubmitPreview";
+import { UploadVideoPreview, videoRe } from "@/components/orders/dailyLogMedia";
 
 const MAX_PHOTOS = 4;
 const MIN_PHOTOS = 3;
 const MAX_CHARS = 300;
+const MAX_VIDEO_BYTES = 15 * 1024 * 1024;
+const MAX_VIDEOS = 3;
+const MEDIA_ACCEPT_IMAGES = "image/*,.jpg,.jpeg,.png,.gif,.webp,.heic,.heif";
+const MEDIA_ACCEPT_VIDEOS =
+  "video/*,video/quicktime,.mov,.mp4,.m4v,.webm,.3gp";
+const VIDEO_EXT = /\.(mov|mp4|webm|m4v|3gp|qt)(\?.*)?$/i;
+const IMAGE_EXT = /\.(jpe?g|png|gif|webp|heic|heif|bmp)(\?.*)?$/i;
+
+function isVideoFile(file) {
+  if (file.type?.startsWith("video/")) return true;
+  return VIDEO_EXT.test(file.name ?? "");
+}
+
+function isImageFile(file) {
+  if (file.type?.startsWith("image/")) return true;
+  return IMAGE_EXT.test(file.name ?? "");
+}
+
+function isAllowedMedia(file, allowVideo) {
+  if (isImageFile(file)) return true;
+  return allowVideo && isVideoFile(file);
+}
+
 const SAMPLE_PHOTO = "/images/sample-image.jpg"; // mock image until real upload exists
 let photoSeq = 0;
 const newPhoto = (src = SAMPLE_PHOTO, uploaded = false, isVideo = false, file = null) => ({
@@ -59,25 +84,70 @@ export default function ServiceReport({
 }) {
   const [photoList, setPhotoList] = useState(() =>
     initialPhotoUrls?.length
-      ? initialPhotoUrls.map((src) => newPhoto(src))
+      ? initialPhotoUrls.map((src) => newPhoto(src, true, videoRe.test(String(src))))
       : Array.from({ length: readOnly ? Math.max(initialPhotos, minPhotos) : initialPhotos }, () => newPhoto()),
   );
   const photos = photoList.length;
   const [message, setMessage] = useState(defaultMessage);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
+  const { open: openPhotoBrowser } = usePhotoBrowser();
+
+  function isViewablePhoto(photo) {
+    if (placeholderPhotos && !photo.uploaded) return false;
+    if (!photo.src || photo.src === SAMPLE_PHOTO) return false;
+    return true;
+  }
+
+  function viewableMedia() {
+    return photoList
+      .filter(isViewablePhoto)
+      .map((p) => ({ src: p.src, isVideo: p.isVideo }));
+  }
+
+  function openMedia(key) {
+    const photo = photoList.find((p) => p.key === key);
+    if (!photo || !isViewablePhoto(photo)) return;
+    const list = viewableMedia();
+    const index = list.findIndex((m) => m.src === photo.src);
+    if (index < 0) return;
+    openPhotoBrowser(list, index);
+  }
 
   function addPhotos(event) {
-    const files = Array.from(event.target.files ?? []).filter(
-      (f) => f.type.startsWith("image/") || (allowVideo && f.type.startsWith("video/")),
-    );
+    const picked = Array.from(event.target.files ?? []).filter((f) => isAllowedMedia(f, allowVideo));
     event.target.value = ""; // allow picking the same file again
-    if (readOnly || files.length === 0) return;
-    setError("");
+    if (readOnly || picked.length === 0) return;
+    const oversized = picked.filter((f) => isVideoFile(f) && f.size > MAX_VIDEO_BYTES);
+    const files = picked.filter((f) => !(isVideoFile(f) && f.size > MAX_VIDEO_BYTES));
+    if (oversized.length) {
+      setError("影片大小不能超過 15MB。");
+      if (files.length === 0) return;
+    } else {
+      setError("");
+    }
     setPhotoList((list) => {
       const room = MAX_PHOTOS - list.length;
       if (room <= 0) return list;
-      return [...list, ...files.slice(0, room).map((f) => newPhoto(URL.createObjectURL(f), true, f.type.startsWith("video/"), f))];
+      let videoCount = list.filter((p) => p.isVideo).length;
+      let skippedVideoCap = false;
+      const next = [];
+      for (const f of files) {
+        if (next.length >= room) break;
+        if (isVideoFile(f)) {
+          if (videoCount >= MAX_VIDEOS) {
+            skippedVideoCap = true;
+            continue;
+          }
+          videoCount += 1;
+        }
+        next.push(f);
+      }
+      if (skippedVideoCap) {
+        setError(`最多上載 ${MAX_VIDEOS} 段影片。`);
+        if (next.length === 0) return list;
+      }
+      return [...list, ...next.map((f) => newPhoto(URL.createObjectURL(f), true, isVideoFile(f), f))];
     });
   }
 
@@ -91,39 +161,59 @@ export default function ServiceReport({
   }
 
   const [submitting, setSubmitting] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewError, setPreviewError] = useState("");
 
-  async function submit(confirmed = false) {
+  function validateBeforePreview() {
+    if (photos < minPhotos) {
+      setError(allowVideo ? `請上載最少 ${minPhotos} 個相片／影片。` : `請上載最少 ${minPhotos} 張相片。`);
+      return false;
+    }
+    if (!message.trim()) {
+      setError(`請填寫${messageLabel}。`);
+      return false;
+    }
+    const ready = photoList.filter(isViewablePhoto);
+    if (ready.length < minPhotos) {
+      setError(allowVideo ? `請上載最少 ${minPhotos} 個相片／影片。` : `請上載最少 ${minPhotos} 張相片。`);
+      return false;
+    }
+    setError("");
+    return true;
+  }
+
+  function openPreview() {
     if (submitting) return;
     if (readOnly) {
       navigate(backHref);
       return;
     }
-    if (photos < minPhotos) {
-      setError(allowVideo ? `請上載最少 ${minPhotos} 個相片／影片。` : `請上載最少 ${minPhotos} 張相片。`);
-      return;
-    }
-    if (!message.trim()) {
-      setError(`請填寫${messageLabel}。`);
-      return;
-    }
-    setError("");
-    if (confirm && confirmed !== true) {
-      setConfirmOpen(true);
-      return;
-    }
+    if (!validateBeforePreview()) return;
+    setPreviewError("");
+    setShowPreview(true);
+    if (typeof window !== "undefined") window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function executeSubmit() {
+    if (submitting) return;
+    setPreviewError("");
     if (onSubmit) {
       setSubmitting(true);
+      const uploads = photoList.filter((p) => p.file);
       const res = await onSubmit({
         message: message.trim(),
-        files: photoList.map((p) => p.file).filter(Boolean),
+        photos: uploads.filter((p) => !p.isVideo).map((p) => p.file),
+        videos: uploads.filter((p) => p.isVideo).map((p) => p.file),
       });
       setSubmitting(false);
       if (res?.status !== true) {
-        setError(res?.message || "提交失敗，請再試。");
+        const msg = res?.message || "提交失敗，請再試。";
+        setPreviewError(msg);
+        setError(msg);
         return;
       }
     }
+    setShowPreview(false);
     setSent(true);
   }
 
@@ -169,9 +259,26 @@ export default function ServiceReport({
             {statusBadge}
           </span>
         </div>
-        <p className="mt-[6px] text-[12px] leading-[18px] text-white/90">{bannerDetail}</p>
+        <p className="mt-[6px] text-[12px] font-bold leading-[18px] text-white/90">{bannerDetail}</p>
       </section>
 
+      {showPreview ? (
+        <ReportSubmitPreview
+          photoSectionTitle={photoSectionTitle}
+          messageLabel={messageLabel}
+          photos={photoList.filter(isViewablePhoto)}
+          message={message.trim()}
+          confirmNote={confirm}
+          submitError={previewError}
+          confirmLabel={confirm?.confirmLabel ?? "確認提交"}
+          submitting={submitting}
+          onBack={() => {
+            if (!submitting) setShowPreview(false);
+          }}
+          onConfirm={executeSubmit}
+          onOpenMedia={openMedia}
+        />
+      ) : (
       <div className="space-y-[22px] px-[15px] pb-6 pt-[18px]">
         {/* Status card */}
         <section className="flex items-center gap-3 rounded-[8px] border border-[#c6ccd2] bg-white px-[15px] py-[14px]">
@@ -207,27 +314,44 @@ export default function ServiceReport({
           <div className="mt-[10px] grid grid-cols-4 gap-[8px]">
             {photoList.map((photo, i) => {
               const label = photoLabels[i] ?? "相片";
+              const viewable = isViewablePhoto(photo);
+              const tileBody =
+                placeholderPhotos && !photo.uploaded ? (
+                  <span
+                    role="img"
+                    aria-label={label}
+                    className="flex size-full items-center justify-center bg-[repeating-linear-gradient(135deg,#e9ecef_0px,#e9ecef_6px,#f5f6f8_6px,#f5f6f8_12px)] text-[12px] leading-normal text-[#797979]"
+                  >
+                    {label}
+                  </span>
+                ) : photo.isVideo ? (
+                  <UploadVideoPreview src={photo.src} />
+                ) : (
+                  <img src={photo.src} alt={label} className="size-full object-cover" />
+                );
               return (
                 <div key={photo.key} className="relative aspect-square overflow-hidden rounded-[6px] bg-[#e9ecef]">
-                  {placeholderPhotos && !photo.uploaded ? (
-                    <span
-                      role="img"
-                      aria-label={label}
-                      className="flex size-full items-center justify-center bg-[repeating-linear-gradient(135deg,#e9ecef_0px,#e9ecef_6px,#f5f6f8_6px,#f5f6f8_12px)] text-[12px] leading-normal text-[#797979]"
+                  {viewable ? (
+                    <button
+                      type="button"
+                      aria-label={photo.isVideo ? "播放影片" : `查看${label}`}
+                      onClick={() => openMedia(photo.key)}
+                      className="block size-full p-0 text-left active:opacity-90"
                     >
-                      {label}
-                    </span>
-                  ) : photo.isVideo ? (
-                    <video src={photo.src} muted playsInline aria-label={label} className="size-full object-cover" />
+                      {tileBody}
+                    </button>
                   ) : (
-                    <img src={photo.src} alt={label} className="size-full object-cover" />
+                    tileBody
                   )}
                   {canDelete ? (
                     <button
                       type="button"
-                      onClick={() => removePhoto(photo.key)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        removePhoto(photo.key);
+                      }}
                       aria-label={`刪除${label}`}
-                      className="absolute top-1.5 right-1.5 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+                      className="absolute top-1.5 right-1.5 z-10 flex items-center justify-center text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
                     >
                       <img src={iconSrc["close"]} alt="" aria-hidden className="inline-block object-contain size-5" />
                     </button>
@@ -239,7 +363,7 @@ export default function ServiceReport({
               <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-[6px] border border-[#c6ccd2] bg-white text-[12px] text-[#4d5257] active:bg-[#f2f4f6] focus-within:outline-2 focus-within:outline-[#0091b2]">
                 <input
                   type="file"
-                  accept={allowVideo ? "image/*,video/*" : "image/*"}
+                  accept={allowVideo ? `${MEDIA_ACCEPT_IMAGES},${MEDIA_ACCEPT_VIDEOS}` : MEDIA_ACCEPT_IMAGES}
                   multiple
                   onChange={addPhotos}
                   className="sr-only"
@@ -285,7 +409,7 @@ export default function ServiceReport({
         <div>
           <button
             type="button"
-            onClick={submit}
+            onClick={openPreview}
             disabled={submitting}
             aria-busy={submitting}
             className={`inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#0091b2] text-[15px] font-bold text-white active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0091b2]`}
@@ -295,23 +419,10 @@ export default function ServiceReport({
             )}
             {readOnly ? "返回訂單" : ctaLabel}
           </button>
-          <p className="mt-3 whitespace-pre-line text-center text-[11px] text-[#797979]">{footerHint}</p>
+          <p className="mt-3 whitespace-pre-line text-center text-[13px] text-[#797979]">{footerHint}</p>
         </div>
       </div>
-      {confirm ? (
-        <ConfirmDialog
-          open={confirmOpen}
-          title={confirm.title}
-          description={confirm.description}
-          confirmLabel={confirm.confirmLabel}
-          busy={submitting}
-          onCancel={() => setConfirmOpen(false)}
-          onConfirm={async () => {
-            await submit(true);
-            setConfirmOpen(false);
-          }}
-        />
-      ) : null}
+      )}
     </div>
   );
 }

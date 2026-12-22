@@ -11,14 +11,28 @@ import "swiper/css";
 import "swiper/css/zoom";
 import "./photo-browser.css";
 
-function isVideoSource(src) {
-  return /\.(mov|mp4|webm|m4v)(\?|$)/i.test(String(src ?? ""));
+export function isVideoSource(src) {
+  return /\.(mov|mp4|webm|m4v|3gp)(\?|$)/i.test(String(src ?? ""));
+}
+
+/** @param {string | { src: string; isVideo?: boolean }} entry */
+function normalizeSource(entry) {
+  if (entry == null) return null;
+  if (typeof entry === "string") {
+    const src = entry.trim();
+    if (!src) return null;
+    return { src, isVideo: isVideoSource(src) };
+  }
+  const src = String(entry.src ?? "").trim();
+  if (!src) return null;
+  return { src, isVideo: Boolean(entry.isVideo) || isVideoSource(src) };
 }
 
 /**
- * @param {{ open: boolean; index: number; sources: string[]; onClose: () => void }} props
+ * @param {{ open: boolean; index: number; sources: Array<string | { src: string; isVideo?: boolean }>; onClose: () => void }} props
  */
 export function PhotoBrowser({ open, index, sources, onClose }) {
+  const items = sources.map(normalizeSource).filter(Boolean);
   const mounted = useIsClient();
   const [activeIndex, setActiveIndex] = useState(index);
   const [swiper, setSwiper] = useState(null);
@@ -45,11 +59,12 @@ export function PhotoBrowser({ open, index, sources, onClose }) {
     };
   }, [open, onClose, swiper]);
 
-  if (!mounted || !open || sources.length === 0) return null;
+  if (!mounted || !open || items.length === 0) return null;
 
-  const multi = sources.length > 1;
+  const multi = items.length > 1;
   const atStart = activeIndex <= 0;
-  const atEnd = activeIndex >= sources.length - 1;
+  const atEnd = activeIndex >= items.length - 1;
+  const active = items[activeIndex];
 
   return createPortal(
     <div
@@ -69,10 +84,10 @@ export function PhotoBrowser({ open, index, sources, onClose }) {
         <header className="relative z-10 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-line bg-card px-4 shadow-[0_3px_6px_rgba(16,40,48,0.06)]">
           <div className="min-w-0">
             <p className="text-nav font-medium text-foreground">
-              {isVideoSource(sources[activeIndex]) ? "影片" : "相片"}
+              {active?.isVideo ? "影片" : "相片"}
             </p>
             <p className="text-caption tabular-nums text-brand">
-              {activeIndex + 1} / {sources.length}
+              {activeIndex + 1} / {items.length}
             </p>
           </div>
           <button
@@ -111,7 +126,7 @@ export function PhotoBrowser({ open, index, sources, onClose }) {
             ) : null}
 
             <Swiper
-              key={`${sources.join("|")}-${index}`}
+              key={`${items.map((m) => m.src).join("|")}-${index}`}
               className="photo-browser-swiper relative z-0 h-full w-full"
               modules={[Zoom]}
               initialSlide={index}
@@ -120,24 +135,24 @@ export function PhotoBrowser({ open, index, sources, onClose }) {
               onSwiper={setSwiper}
               onSlideChange={(instance) => setActiveIndex(instance.activeIndex)}
             >
-              {sources.map((src, slideIndex) => (
-                <SwiperSlide key={`${src}-${slideIndex}`} className="bg-[#eef1f4]">
-                  {isVideoSource(src) ? (
+              {items.map((item, slideIndex) => (
+                <SwiperSlide key={`${item.src}-${slideIndex}`} className="bg-[#eef1f4]">
+                  {item.isVideo ? (
                     <div className="flex h-full w-full items-center justify-center bg-[#102028] p-4">
                       <video
-                        src={src}
+                        src={item.src}
                         controls
                         playsInline
                         preload="metadata"
                         className="max-h-full max-w-full rounded-lg"
                       >
-                        <source src={src} type="video/quicktime" />
-                        <source src={src} type="video/mp4" />
+                        <source src={item.src} type="video/quicktime" />
+                        <source src={item.src} type="video/mp4" />
                       </video>
                     </div>
                   ) : (
                     <div className="swiper-zoom-container">
-                      <img src={src} alt="" className="select-none" draggable={false} />
+                      <img src={item.src} alt="" className="select-none" draggable={false} />
                     </div>
                   )}
                 </SwiperSlide>
@@ -147,7 +162,7 @@ export function PhotoBrowser({ open, index, sources, onClose }) {
         </div>
 
         <p className="shrink-0 border-t border-line bg-card px-4 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] text-center text-caption text-muted">
-          {isVideoSource(sources[activeIndex])
+          {active?.isVideo
             ? "播放控件操作 · 按 × 關閉"
             : "雙指縮放 · 雙击放大 · 按 × 關閉"}
         </p>

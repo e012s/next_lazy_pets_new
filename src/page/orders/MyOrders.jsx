@@ -51,7 +51,7 @@ function DoneReviewSection({ review }) {
   return (
     <Section icon="order-star" label="客人評價">
       {stars ? (
-        <p className="flex items-center gap-2 text-[14px] leading-[23px] text-[#797979]">
+        <p className="flex flex-col items-start gap-2 text-[14px] leading-[23px] text-[#797979] sm:flex-row sm:items-center">
           <ReviewStarRow count={stars} labelled />
           {text ? <span className="min-w-0">「{text}」</span> : null}
         </p>
@@ -197,6 +197,12 @@ export default function MyOrders() {
 
   async function start(orderId) {
     if (starting) return;
+    /* v1.13 訂單詳情 can_start：只有明確為 false 才不開始（列表沒有此欄位時照舊） */
+    if (orders.find((o) => o.id === orderId)?.canStart === false) {
+      setStartConfirmId("");
+      setActionError("只可於服務當日開始服務");
+      return;
+    }
     setStarting(orderId);
     setActionError("");
     const res = await startService(orderId);
@@ -320,6 +326,15 @@ export default function MyOrders() {
               </>
             )}
           </div>
+          {order.tab === "today" ? (
+            <button
+              type="button"
+              onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
+              className="mt-[8px] inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              查看訂單詳情
+            </button>
+          ) : null}
           </>
           )}
         </article>);

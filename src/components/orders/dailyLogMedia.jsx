@@ -1,8 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
-export const videoRe = /\.(mov|mp4|webm|m4v)(\?|$)/i;
+export const videoRe = /\.(mov|mp4|webm|m4v|3gp)(\?|$)/i;
 
 /** `0:16`, `1:05`, or `1:02:03` when >= 1 hour. */
 export function formatVideoDuration(seconds) {
@@ -35,62 +35,72 @@ export function mediaItemSources(media) {
   return (media ?? []).map((m) => m.src).filter(Boolean);
 }
 
-/** Inline muted video loads metadata so the tile shows a frame before opening the browser. */
-export function VideoThumbnail({ src, duration, playIconClass = "size-10" }) {
-  const videoRef = useRef(null);
-  const [failed, setFailed] = useState(false);
-  const provided = durationLabel(duration);
-  const [meta, setMeta] = useState({ src: "", label: "" });
-  const label = provided || (meta.src === src ? meta.label : "");
+export function mediaOpenSources(media) {
+  return (media ?? [])
+    .filter((m) => m?.src)
+    .map((m) => ({
+      src: m.src,
+      isVideo: m.type === "video" || videoRe.test(String(m.src)),
+    }));
+}
 
-  function applyMeta(el) {
+export function UploadVideoPreview({ src, duration }) {
+  const provided = durationLabel(duration);
+  const [label, setLabel] = useState(provided);
+  const [failed, setFailed] = useState(false);
+
+  function readMeta(el) {
     if (!el) return;
     try {
       const t = Number.isFinite(el.duration) && el.duration > 0 ? Math.min(0.05, el.duration * 0.01) : 0.01;
       if (el.currentTime < t) el.currentTime = t;
     } catch {
-      /* ignore seek errors before metadata */
+      /* ignore seek before metadata */
     }
-    if (provided) return;
-    const text = formatVideoDuration(el.duration);
-    if (text) setMeta({ src, label: text });
+    if (!provided) {
+      const text = formatVideoDuration(el.duration);
+      if (text) setLabel(text);
+    }
   }
 
   return (
-    <>
+    <div
+      className="relative flex size-full flex-col items-center justify-center gap-2 overflow-hidden bg-[#4d5257]"
+      aria-label="影片"
+    >
       {!failed ? (
         <video
-          ref={videoRef}
           src={src}
           muted
           playsInline
           preload="metadata"
           aria-hidden
-          onLoadedMetadata={(e) => applyMeta(e.currentTarget)}
-          onLoadedData={(e) => applyMeta(e.currentTarget)}
-          onDurationChange={(e) => applyMeta(e.currentTarget)}
+          onLoadedMetadata={(e) => readMeta(e.currentTarget)}
+          onLoadedData={(e) => readMeta(e.currentTarget)}
+          onDurationChange={(e) => readMeta(e.currentTarget)}
           onError={() => setFailed(true)}
           className="absolute inset-0 size-full object-cover"
         />
-      ) : (
-        <div className="absolute inset-0 bg-[#4d5257]" aria-hidden />
-      )}
-      <span className="absolute inset-0 bg-black/20" aria-hidden />
-      <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <span
-          className={`flex ${playIconClass} items-center justify-center rounded-full bg-white/90 shadow-sm`}
-        >
-          <i className="f7-icons size-5 text-[#4d5257]" aria-hidden>
-            play_fill
-          </i>
-        </span>
-      </span>
-      {label ? (
-        <span className="pointer-events-none absolute right-1 bottom-1 rounded-full bg-brand px-1.5 py-0.5 text-[11px] font-medium leading-none tabular-nums text-white">
-          {label}
-        </span>
       ) : null}
-    </>
+      <span className="absolute inset-0 bg-black/45" aria-hidden />
+      <span
+        className="relative z-[1] block size-0 border-y-[7px] border-l-[12px] border-y-transparent border-l-white"
+        style={{ marginLeft: 3 }}
+        aria-hidden
+      />
+      <span className="relative z-[1] text-[13px] font-medium leading-none tabular-nums text-white">
+        {label || "…"}
+      </span>
+    </div>
+  );
+}
+
+export function VideoThumbnail({ src, duration }) {
+  if (!src) return null;
+  return (
+    <div className="absolute inset-0 size-full overflow-hidden rounded-[inherit]">
+      <UploadVideoPreview src={src} duration={duration} />
+    </div>
   );
 }
 

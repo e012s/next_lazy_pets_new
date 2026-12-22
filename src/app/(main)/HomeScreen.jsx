@@ -16,7 +16,7 @@ import { mapMyOrder } from "@/services/orders";
 import { useSession } from "@/context/SessionContext";
 import { useOrderServiceLive } from "@/hooks/useOrders";
 import { navigate } from "@/library/navigation";
-import { orderDetailPath } from "@/services/functionService";
+import { orderDetailPath, orderLogPath } from "@/services/functionService";
 import { primeSessionCache } from "@/context/SessionContext";
 import { logout } from "@/actions/Authenticate";
 import { BottomNav } from "@/components/BottomNav";
@@ -124,6 +124,9 @@ function homePendingFromMain(list) {
     serviceIcon: String(p.service_icon ?? "").trim() || null,
     title: String(p.title ?? "").trim() || "今日日誌未更新",
     detail: [p.group_title, p.pet_name].map((v) => String(v ?? "").trim()).filter(Boolean).join(" · "),
+    /* v1.13 pending[].is_read：false 顯示紅點 */
+    unread: p.is_read === false || p.is_read === 0 || p.is_read === "0",
+    type: String(p.type ?? "daily_log"),
   }));
 }
 
@@ -360,7 +363,7 @@ export default function HomeScreen() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => navigate(orderDetailPath(item.orderId, { back: "/" }))}
+                    onClick={() => navigate(item.type === "daily_log" ? orderLogPath(item.orderId) : orderDetailPath(item.orderId, { back: "/" }))}
                     className={`flex w-full items-center gap-3 px-3 py-3 text-left${index > 0 ? " border-t border-[#eef1f4]" : ""}`}
                   >
                     <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full">

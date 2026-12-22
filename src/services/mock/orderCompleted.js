@@ -1,4 +1,4 @@
-import { resolveListReview } from "@/services/orders";
+import { payoutDateLabel, resolveCompletedPageReview } from "@/services/orders";
 
 const SAMPLE_REPORT_PHOTO = "/images/sample-image.jpg";
 
@@ -251,24 +251,13 @@ export function buildRepairCompletedPageDetail(assignment) {
     ? []
     : [
         { label: done.payLabel ?? "你的報價", value: done.payMain ?? assignment.payMain ?? assignment.pay ?? "" },
-        { label: "發放日", value: done.payNote ?? "" },
+        {
+          label: "發放日",
+          value: done.payNote ?? payoutDateLabel(assignment.raw?.completed_date),
+        },
       ].filter((row) => row.value);
 
-  const listReview = resolveListReview(done);
-  let review = null;
-  if (!ended) {
-    if (listReview && (listReview.stars || listReview.text)) {
-      review = {
-        stars: listReview.stars,
-        text: listReview.text,
-        author: assignment.contactName || undefined,
-        date: done.reviewDate || undefined,
-        tags: done.reviewTags,
-      };
-    } else {
-      review = { empty: true };
-    }
-  }
+  const review = ended ? null : resolveCompletedPageReview(assignment);
 
   const reports = Array.isArray(done.reports)
     ? done.reports

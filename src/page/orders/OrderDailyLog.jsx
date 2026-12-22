@@ -2,7 +2,7 @@
 
 import { InPageLoading } from "@/components/Loading";
 import { Screen } from "@/components/Screen";
-import { petName } from "@/services/orders";
+import { isReportWithdrawn, petName } from "@/services/orders";
 import { submitMyOrderReport, useMyOrderDetail, useOrderReports } from "@/hooks/useOrders";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import ServiceReport from "@/components/ServiceReport";
@@ -44,6 +44,10 @@ export default function OrderDailyLog({ id }) {
   const log = { pending, ...assignment.dailyLog };
   /* 寄宿：日誌要發到今日那一晚（detail.log_order_id），沒有就用本頁訂單 */
   const logOrderId = reports.detail?.log_order_id ?? assignment.id;
+  /* v1.13 detail.nights[].can_log：今日那一晚（log_order_id）是否可上傳日誌；沒有此欄位時照舊 */
+  const nights = Array.isArray(reports.detail?.nights) ? reports.detail.nights : [];
+  const logNight = nights.find((n) => String(n?.order_id) === String(logOrderId));
+  const canLog = logNight ? !(logNight.can_log === false || logNight.can_log === 0) : true;
   return (
     <ServiceReport
       variant="pet"
@@ -56,7 +60,7 @@ export default function OrderDailyLog({ id }) {
       statusSubtitle="請於今晚 22:00 前最少更新 1 次"
       photoSectionTitle="上載相片／影片"
       photoRangeLabel="（1–4 個，必填）"
-      photoHint="客人即時見到"
+      photoHint="客人即時見到 · 影片最大 15MB"
       photoLabels={["相片", "相片", "相片", "相片"]}
       minPhotos={1}
       placeholderPhotos
@@ -67,17 +71,21 @@ export default function OrderDailyLog({ id }) {
       defaultMessage={log.defaultMessage ?? ""}
       ctaLabel="發送今日日誌"
       confirm={{ title: "確定發送今日日誌？", description: "日誌會即時發送給客人。", confirmLabel: "確定發送" }}
-      footerHint={"客人即時收到 · 每日可更新多次\n退房後訂單先完成，入下月 7 號結算"}
+      footerHint={"客人即時收到\n退房後訂單先完成，入下月 7 號結算"}
       successTitle="日誌已發送"
       successBody={
         <>
           相片同留言已發送俾客人。
           <br />
-          每日可更新多次，退房後訂單先完成。
+          退房後訂單先完成，酬勞入下月 7 號結算。
         </>
       }
       backHref="/orders"
-      onSubmit={(payload) => submitMyOrderReport(logOrderId, payload)}
+      onSubmit={(payload) =>
+        canLog
+          ? submitMyOrderReport(logOrderId, payload)
+          : Promise.resolve({ status: false, message: "這一晚暫時不能上傳日誌。" })
+      }
     />
   );
 }

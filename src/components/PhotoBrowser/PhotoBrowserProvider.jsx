@@ -17,7 +17,11 @@ export function PhotoBrowserProvider({ children }) {
   }, []); 
 
   const open = useCallback((sources, index = 0) => {
-    const list = sources.filter(Boolean);
+    const list = (sources ?? []).filter(
+      (entry) =>
+        entry != null &&
+        (typeof entry === "string" ? entry.trim() : String(entry.src ?? "").trim()),
+    );
     if (list.length === 0) return;
     const safeIndex = Math.min(Math.max(index, 0), list.length - 1);
     setState({ open: true, index: safeIndex, sources: list });

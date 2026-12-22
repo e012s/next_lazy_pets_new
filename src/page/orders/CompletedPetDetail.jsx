@@ -1,6 +1,6 @@
 "use client";
 
-import { resolveListReview } from "@/services/orders";
+import { payoutDateLabel, resolveCompletedPageReview } from "@/services/orders";
 import { getCompletedPageDetail } from "@/services/mock/orderCompleted";
 import {
   CompletedContactButton,
@@ -19,21 +19,17 @@ function headerIconKey(kind) {
 
 function fallbackDetail(assignment) {
   const done = assignment.doneList;
-  const listReview = resolveListReview(done);
   const payNote = assignment.payNote ? `（${assignment.payNote}）` : "";
   return {
     headerMeta: assignment.packageMeta ?? assignment.headerSchedule ?? assignment.schedule,
     stats: [
       { label: `服務酬勞${payNote}`, value: assignment.payMain ?? "" },
-      { label: "發放日", value: done?.payNote ?? "" },
+      {
+        label: "發放日",
+        value: done?.payNote ?? payoutDateLabel(assignment.raw?.completed_date),
+      },
     ],
-    review: listReview
-      ? {
-          stars: listReview.stars,
-          text: listReview.text,
-          author: assignment.contactName,
-        }
-      : null,
+    review: resolveCompletedPageReview(assignment),
     reportsTitle: null,
     reports: [],
     reportsFooter: "",

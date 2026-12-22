@@ -1,14 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
 import { ServiceIcon } from "@/components/orders/ServiceIcon";
 import { getBoardingNotice } from "@/services/mock/boardingNotices";
 import { navigate } from "@/library/navigation";
-import { money, orderLogPath } from "@/services/functionService";
+import { money, orderLogPath, orderReportPath } from "@/services/functionService";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
-import { VideoThumbnail, videoRe } from "@/components/orders/dailyLogMedia";
+import { VideoThumbnail, mediaOpenSources, videoRe } from "@/components/orders/dailyLogMedia";
 import { ContactGuestLink } from "@/components/ContactGuestLink";
 import {
   InfoRow,
@@ -21,7 +21,8 @@ import {
 import {
   quotePriceLabel,
   repairDetailFromAssignment,
-  reportsToLogs,
+  boardingDailyLogs,
+  reportsSectionTitle,
   resolveMyOrderDetailLayout,
 } from "@/services/orders";
 import { BoardingNoticeSheet } from "@/components/orders/BoardingNoticeSheet";
@@ -181,24 +182,40 @@ function LogBadge({ tone, children }) {
   );
 }
 
-function DailyPhotoLog({ assignment }) {
+function DailyPhotoLog({ assignment, logHref }) {
   const { open } = usePhotoBrowser();
-  const logs = assignment.logs ?? [];
+  /* 只顯示一項：今日待更新，或最新一筆 */
+  const logs = (assignment.logs ?? []).slice(0, 1);
   if (logs.length === 0) return null;
-  const logHref = orderLogPath(assignment.id);
+  const reportCount = (assignment.logs ?? []).filter((entry) => !entry.pending).length;
+  const sectionTitle =
+    reportsSectionTitle("boarding", reportCount) || "每日相片日誌";
 
   return (
     <section className={`${boardingCardClass} px-5 pt-[18px] pb-4`}>
-      <h3 className="text-[16px] font-bold leading-normal text-[#4d5257]">每日相片日誌</h3>
-      <div className="divide-y divide-[#c6ccd2]">
-        {logs.map((entry) => {
+      <h3 className="pb-1 text-[16px] font-bold leading-normal text-[#4d5257]">{sectionTitle}</h3>
+      <div className="divide-y divide-[#c6ccd2] [&>:first-child]:border-t-0">
+        {logs.map((entry, logIndex) => {
           const media = entry.media ?? [];
-          const sources = media.map((m) => m.src);
+          const sources = mediaOpenSources(media);
           return (
-            <div key={entry.dateLabel} className="flex flex-col gap-[10px] pt-3 pb-3 last:pb-0">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[14px] font-bold leading-5 text-[#4d5257]">{entry.dateLabel}</p>
-                {entry.badge ? <LogBadge tone={entry.pending ? "pending" : "done"}>{entry.badge}</LogBadge> : null}
+            <div
+              key={entry.id ?? `${entry.dateLabel}-${logIndex}`}
+              className={`flex flex-col gap-[10px] pb-3 last:pb-0 ${logIndex > 0 ? "pt-3" : "pt-0"}`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[14px] font-bold leading-5 text-[#4d5257]">{entry.dateLabel}</p>
+                  {entry.withdrawn ? (
+                    <p className="mt-0.5 text-[12px] leading-normal text-[#797979]">已撤回</p>
+                  ) : null}
+                </div>
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  {entry.badge ? <LogBadge tone={entry.pending ? "pending" : "done"}>{entry.badge}</LogBadge> : null}
+                  {entry.footerTime ? (
+                    <p className="text-[12px] leading-normal text-[#797979]">{entry.footerTime}</p>
+                  ) : null}
+                </div>
               </div>
               {entry.pending ? (
                 <button
@@ -218,11 +235,10 @@ function DailyPhotoLog({ assignment }) {
                       type="button"
                       onClick={() => open(sources, index)}
                       aria-label={item.type === "video" || videoRe.test(item.src ?? "") ? "播放影片" : `查看相片 ${index + 1}`}
-                      className={`relative flex size-[72px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[8px] active:opacity-90 ${item.type === "video" ? "bg-[#4d5257] text-white" : "bg-[#e6e9ee]"
-                        }`}
+                      className={`relative flex size-[72px] shrink-0 overflow-hidden rounded-[8px] active:opacity-90 ${item.type === "video" ? "" : "bg-[#e6e9ee]"}`}
                     >
                       {item.type === "video" || videoRe.test(item.src ?? "") ? (
-                        <VideoThumbnail src={item.src} duration={item.duration} playIconClass="size-8" />
+                        <VideoThumbnail src={item.src} duration={item.duration} />
                       ) : (
                         <img src={item.src} alt="" className="size-full object-cover" />
                       )}
@@ -231,7 +247,11 @@ function DailyPhotoLog({ assignment }) {
                 </div>
               ) : null}
               {entry.body ? <p className="text-[14px] leading-5 text-[#797979]">{entry.body}</p> : null}
-              {entry.footer ? <p className="text-[12px] leading-normal text-[#797979]">{entry.footer}</p> : null}
+              {entry.guestRead ? (
+                <p className="text-right text-[12px] leading-normal text-[#797979]">客人已讀</p>
+              ) : entry.footer ? (
+                <p className="text-[12px] leading-normal text-[#797979]">{entry.footer}</p>
+              ) : null}
             </div>
           );
         })}
@@ -241,37 +261,43 @@ function DailyPhotoLog({ assignment }) {
 }
 
 function BoardingDetail({ assignment: base }) {
-  /* 每日日誌 = 自己上傳的報告（retrieve_third_party_order_reports），用 created_at 分日 */
   const reports = useOrderReports(base.id);
-  const pendingToday = base.status === "in_progress" && !reports.loading;
-  const assignment = { ...base, logs: reportsToLogs(reports.list, { pendingToday, detail: reports.detail }) };
+  const pendingToday = base.status === "in_progress";
+  const logs = boardingDailyLogs(reports.list, {
+    pendingToday,
+    loading: reports.loading,
+    detail: reports.detail,
+  });
+  const assignment = { ...base, logs };
   const rows = assignment.detailRows ?? [];
   const fee = assignment.fee;
+  /* 寄宿中：日誌提示、每日相片日誌、寄宿安排；即將／未開始：不顯示，收入標「你將到手」 */
   const boarding = assignment.status === "in_progress";
-  const logPending = boarding && (assignment.logs ?? []).some((entry) => entry.pending);
-  const logHref = orderLogPath(assignment.id);
-  const pathname = usePathname();
+  /* v1.13：只有寄宿／過夜、且 retrieve_third_party_order_reports 的 detail.log_due 為 true 才提示 */
+  const logDue = reports.detail?.log_due;
+  /* 寄宿／過夜：更新日誌頁；其他寵物單日單：提交報告頁 */
+  const isBoarding = assignment.kind === "boarding";
+  const logPending = isBoarding && (logDue === true || logDue === 1);
+  /* 今日日誌要發到今日那一晚（detail.log_order_id），沒有就用本頁訂單 */
+  const logOrderId = reports.detail?.log_order_id || assignment.id;
+  const logHref = isBoarding ? orderLogPath(logOrderId) : orderReportPath(assignment.id);
   const searchParams = useSearchParams();
-  const notice = getBoardingNotice(searchParams.get("notice"));
+  /* 寄宿安排 3 個按鈕：直接用 state 開 sheet（網址 ?notice= 仍可預覽） */
+  const [noticeType, setNoticeType] = useState(() => searchParams.get("notice"));
+  const notice = getBoardingNotice(noticeType);
 
   function closeNotice() {
-    const params = new URLSearchParams(searchParams.toString());
-    params.delete("notice");
-    const qs = params.toString();
-    navigate(qs ? `${pathname}?${qs}` : pathname, "replace");
+    setNoticeType(null);
   }
 
   function openNotice(type) {
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("notice", type);
-    const qs = params.toString();
-    navigate(qs ? `${pathname}?${qs}` : pathname, "replace");
+    setNoticeType(type);
   }
 
   return (
     <div className="flex flex-col gap-5 px-[15px] pt-5 pb-5">
       <section className="flex items-start gap-3">
-        <HeaderIcon kind="boarding" serviceIcon={assignment.serviceIcon} />
+        <HeaderIcon kind={assignment.kind} serviceIcon={assignment.serviceIcon} />
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="text-[16px] font-bold leading-normal text-[#4d5257]">
             {assignment.title} · {assignment.code}
@@ -302,7 +328,7 @@ function BoardingDetail({ assignment: base }) {
             <div className="flex min-w-0 flex-1 flex-col gap-[10px]">
               <p className="text-[14px] font-bold leading-5 text-[#d95959]">今日日誌未更新</p>
               <p className="text-[14px] leading-5 text-[#d95959]">
-                請於今晚 22:00 前上載最少 1 張相片及留言，客人會即時收到
+                請於今晚 22:00 前上載最少 1 張相片或影片及留言，客人會即時收到
               </p>
             </div>
           </div>
@@ -316,7 +342,7 @@ function BoardingDetail({ assignment: base }) {
         </section>
       ) : null}
 
-      {boarding ? <DailyPhotoLog assignment={assignment} /> : null}
+      {boarding ? <DailyPhotoLog assignment={assignment} logHref={logHref} /> : null}
 
       {boarding ? (
         <section className="flex flex-col gap-[10px]">
@@ -328,11 +354,11 @@ function BoardingDetail({ assignment: base }) {
                 key={tile.label}
                 aria-label={tile.label}
                 onClick={() => openNotice(tile.notice)}
-                className={`${boardingCardClass} flex cursor-pointer flex-col items-center gap-1 pt-3 pb-3 text-center transition active:bg-[#f5f6f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
+                className={`${boardingCardClass} flex min-w-0 cursor-pointer flex-col items-center gap-1 px-1.5 pt-3 pb-3 text-center transition active:bg-[#f5f6f7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand`}
               >
                 <img src={tile.icon} alt="" aria-hidden className="size-[50px] object-contain" />
                 <p className="text-[14px] font-bold leading-5 text-[#4d5257]">{tile.label}</p>
-                <p className={`whitespace-nowrap text-[12px] leading-normal ${tile.subClass}`}>{tile.sub}</p>
+                <p className={`w-full break-words text-center text-[12px] leading-4 ${tile.subClass}`}>{tile.sub}</p>
               </button>
             ))}
           </div>
@@ -359,9 +385,9 @@ function BoardingDetail({ assignment: base }) {
       ) : null}
 
       {fee ? (
-        <section className={`${boardingCardClass} p-5`}>
+        <section className={`${boardingCardClass} px-5 py-4`}>
           <div className="flex items-start justify-between gap-3 text-[14px] leading-5">
-            <span className="text-[#797979]">{fee.orderTotalLabel ?? "訂單總額"}</span>
+            <span className="min-w-0 text-[#797979]">{fee.orderTotalLabel ?? "訂單總額"}</span>
             <span className="shrink-0 text-[#4d5257]">{money(fee.orderTotal)}</span>
           </div>
           {fee.showPlatformFee ? (
@@ -371,13 +397,15 @@ function BoardingDetail({ assignment: base }) {
             </div>
           ) : null}
           <div className="my-3 h-px bg-[#c6ccd2]" />
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-[14px] leading-5 text-[#797979]">{fee.incomeLabel ?? "你的收入"}</span>
-            <span className="text-[18px] font-bold leading-normal text-[#0091b2]">{money(fee.income)}</span>
+          <div className="flex items-start justify-between gap-3">
+            <span className="text-[14px] leading-5 text-[#797979]">{boarding ? fee.incomeLabel ?? "你的收入" : "你將到手"}</span>
+            <div className="flex min-w-0 flex-col items-end gap-3">
+              <span className="text-[18px] font-bold leading-normal text-[#0091b2]">{money(fee.income)}</span>
+              {fee.payoutNote ? (
+                <p className="text-right text-[12px] leading-normal text-[#797979]">{fee.payoutNote}</p>
+              ) : null}
+            </div>
           </div>
-          {fee.payoutNote ? (
-            <p className="mt-3 text-right text-[12px] leading-normal text-[#797979]">{fee.payoutNote}</p>
-          ) : null}
         </section>
       ) : null}
 
@@ -601,20 +629,6 @@ export default function MyOrderDetail({ order }) {
 
   const layout = resolveMyOrderDetailLayout(assignment);
 
-  if (layout === "walkPackage") {
-    return (
-      <WalkPackageDetail
-        assignment={assignment}
-      />
-    );
-  }
-  if (layout === "boarding") {
-    return (
-      <BoardingDetail
-        assignment={assignment}
-      />
-    );
-  }
   if (layout === "repair") {
     return (
       <RepairDetail
@@ -622,5 +636,6 @@ export default function MyOrderDetail({ order }) {
       />
     );
   }
-  return <DefaultDetail assignment={assignment} />;
+  /* 全部寵物單（寄宿／過夜／散步／美容等）用同一個詳情版面 */
+  return <BoardingDetail assignment={assignment} />;
 }

@@ -333,19 +333,51 @@ function fileToDataUrl(file) {
   });
 }
 
-/** 上傳一筆報告（相片轉 base64，因 /api 代理只轉 JSON） */
-export async function submitMyOrderReport(orderId, { message = "", files = [] }) {
+const MAX_REPORT_VIDEOS = 3;
+
+function safeFileName(file, fallback) {
+  const name = String(file?.name ?? "").trim();
+  return name || fallback;
+}
+
+/**
+ * 上傳服務報告：有檔案時走 multipart（`photos[]` 圖片、`videos[]` 影片）；僅留言時走 JSON。
+ * @param {{ message?: string; photos?: File[]; videos?: File[]; files?: File[] }} payload — `files` 僅圖片（舊相容）
+ */
+export async function submitMyOrderReport(orderId, { message = "", photos = [], videos = [], files = [] }) {
   const id = String(orderId);
-  let photos = [];
-  try {
-    photos = await Promise.all(files.map(fileToDataUrl));
-  } catch {
-    return { status: false, message: "讀取相片失敗" };
+  const msg = message.trim();
+  let imageFiles = photos?.length ? photos : files;
+  let videoFiles = videos ?? [];
+
+  if (videoFiles.length > MAX_REPORT_VIDEOS) {
+    return { status: false, message: `最多上載 ${MAX_REPORT_VIDEOS} 段影片。` };
   }
-  const body = { order_id: id };
-  if (message.trim()) body.message = message.trim();
-  if (photos.length) body.photos = photos;
-  const res = await third_party_store_order_report(body);
+
+  let res;
+  if (imageFiles.length > 0 || videoFiles.length > 0) {
+    const formData = new FormData();
+    formData.append("order_id", id);
+    if (msg) formData.append("message", msg);
+    for (const file of imageFiles) {
+      formData.append("photos[]", file, safeFileName(file, "photo.jpg"));
+    }
+    for (const file of videoFiles) {
+      formData.append("videos[]", file, safeFileName(file, "video.mp4"));
+    }
+    res = await third_party_store_order_report(formData);
+  } else {
+    let encoded = [];
+    try {
+      encoded = await Promise.all(imageFiles.map(fileToDataUrl));
+    } catch {
+      return { status: false, message: "讀取相片失敗" };
+    }
+    const body = { order_id: id };
+    if (msg) body.message = msg;
+    if (encoded.length) body.photos = encoded;
+    res = await third_party_store_order_report(body);
+  }
   if (res?.status === true && res.data?.report) {
     const cur = state.reports[id]?.list ?? [];
     setState({ reports: { ...state.reports, [id]: { list: [...cur, res.data.report], loading: false, error: "" } } });

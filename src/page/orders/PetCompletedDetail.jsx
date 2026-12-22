@@ -1,7 +1,7 @@
 "use client";
 
 import { useOrderReports } from "@/hooks/useOrders";
-import { reportsToEntries } from "@/services/orders";
+import { reportsSectionTitle, reportsToEntries } from "@/services/orders";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import CompletedPetDetail from "@/pages/orders/CompletedPetDetail";
 import CompletedRepairDetail from "@/pages/orders/CompletedRepairDetail";
@@ -9,8 +9,16 @@ import CompletedRepairDetail from "@/pages/orders/CompletedRepairDetail";
 export default function PetCompletedDetail({ order }) {
   const needsRegistration = useNeedsRegistration();
   const reports = useOrderReports(order?.id);
+  const reportEntries = reportsToEntries(reports.list);
   const assignment = order
-    ? { ...order, completedDetail: { reports: reportsToEntries(reports.list) } }
+    ? {
+        ...order,
+        completedDetail: {
+          reports: reportEntries,
+          reportsTitle: reportsSectionTitle(order.kind, reportEntries.length),
+          reportsFooter: "",
+        },
+      }
     : undefined;
 
   if (needsRegistration) {
