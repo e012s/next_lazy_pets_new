@@ -205,7 +205,7 @@ function IncomeDetailRow({ order }) {
   return (
     <button
       type="button"
-      onClick={() => navigate(orderDetailPath(order?.order_id, { back: "/income" }))}
+      onClick={() => navigate(orderDetailPath(order?.order_id))}
       className="flex w-full items-center gap-3 py-3 text-left"
     >
       <ServiceIcon

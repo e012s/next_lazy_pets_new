@@ -43,6 +43,8 @@ const initialState = () => ({
   byId: {},
   pool: {},
   tabs: { today: emptyTab(), upcoming: emptyTab(), done: emptyTab() },
+  /* 今次開啟期間剛按「完成訂單」完成的訂單：詳情頁即時轉為已完成 */
+  completedIds: {},
   counts: null,
   missing: {},
   reports: {},
@@ -304,6 +306,9 @@ export function useOrderDetail(orderId) {
   if (api?.data) {
     data = orderDetailToView(api.data, order?.raw ?? group ?? null);
   }
+  if (id && snap.completedIds?.[id] && data?.order && data.phase === "assigned") {
+    data = { ...data, phase: "completed", order: { ...data.order, status: "done" } };
+  }
   const settled = Boolean(api?.done) && (!id || Boolean(snap.missing[id]) || Boolean(data));
   const missing = !id || (!data && settled);
   return { loading: !data && !missing, error: missing ? api?.message || NOT_FOUND : "", data };
@@ -379,8 +384,16 @@ export async function submitMyOrderReport(orderId, { message = "", photos = [], 
     res = await third_party_store_order_report(body);
   }
   if (res?.status === true && res.data?.report) {
-    const cur = state.reports[id]?.list ?? [];
-    setState({ reports: { ...state.reports, [id]: { list: [...cur, res.data.report], loading: false, error: "" } } });
+    const cached = state.reports[id];
+    if (cached && !cached.loading && !cached.error) {
+      /* 已載入過完整列表：直接加上新報告 */
+      setState({ reports: { ...state.reports, [id]: { ...cached, list: [...cached.list, res.data.report] } } });
+    } else if (cached) {
+      /* 尚未成功載入：不留只有新報告的殘缺快取，下次進入時重新向 API 取完整列表 */
+      const reports = { ...state.reports };
+      delete reports[id];
+      setState({ reports });
+    }
     patchOrder(id, { report_count: (state.byId[id]?.reportCount ?? 0) + 1 });
   }
   return res;
@@ -390,6 +403,7 @@ export async function completeMyOrder(orderId) {
   const id = String(orderId);
   const res = await third_party_complete_online_order({ order_id: id });
   if (res?.status === true) {
+    setState({ completedIds: { ...state.completedIds, [id]: true } });
     const prev = state.byId[id];
     if (prev) {
       setState({

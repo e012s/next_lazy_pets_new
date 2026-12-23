@@ -363,7 +363,7 @@ export default function HomeScreen() {
                   <button
                     key={item.id}
                     type="button"
-                    onClick={() => navigate(item.type === "daily_log" ? orderLogPath(item.orderId) : orderDetailPath(item.orderId, { back: "/" }))}
+                    onClick={() => navigate(item.type === "daily_log" ? orderLogPath(item.orderId) : orderDetailPath(item.orderId))}
                     className={`flex w-full items-center gap-3 px-3 py-3 text-left${index > 0 ? " border-t border-[#eef1f4]" : ""}`}
                   >
                     <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-full">
@@ -452,7 +452,7 @@ export default function HomeScreen() {
                         <button
                           type="button"
                           className="inline-flex h-10 w-full items-center justify-center rounded-lg bg-brand px-3 text-[14px] font-medium text-white transition active:bg-brand-active"
-                          onClick={() => navigate(orderDetailPath(order.orderId, { back: "/" }))}
+                          onClick={() => navigate(orderDetailPath(order.orderId))}
                         >
                           {order.detailLabel}
                         </button>

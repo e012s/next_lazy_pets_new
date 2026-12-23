@@ -736,7 +736,15 @@ export function mapMyOrder(o, tab = "today") {
     canReport: detailFlag(o.can_report),
     canComplete: detailFlag(o.can_complete),
     metaLines: [schedule].filter(Boolean),
-    quoteMain: "—",
+    /* 維修：自己的報價在詳情 my_quote（已完成也保留）；沒有價錢時退回 fees */
+    quoteMain:
+      kind === "repair" && o.my_quote && typeof o.my_quote === "object"
+        ? quotePriceLabel(o.my_quote) !== "—"
+          ? quotePriceLabel(o.my_quote)
+          : o.fees != null && o.fees !== ""
+          ? money(o.fees)
+          : "—"
+        : "—",
     quoteBudget: budget ? `客人預算 ${budget}` : "",
     repairDetailText:
       text(o.customer_note) ||
@@ -1093,6 +1101,51 @@ export function boardingDailyLogs(
   reports,
   { pendingToday = false, loading = false, detail = null } = {},
 ) {
+  /* 多晚寄宿／過夜：按 detail.nights[] 每晚一列（最新一晚在上）；該晚可上傳而未有日誌就顯示「待更新」 */
+  const nightList =
+    detail && typeof detail === "object" && Array.isArray(detail.nights) ? detail.nights : [];
+  if (nightList.length > 0) {
+    const today = localDay(new Date().toISOString());
+    const rows = nightList
+      .filter((n) => n && typeof n === "object")
+      .map((n) => ({
+        orderId: n.order_id,
+        day: text(n.service_date).replaceAll("/", "-").slice(0, 10),
+        isToday: n.is_today === true || n.is_today === 1,
+        canLog: n.can_log === true || n.can_log === 1,
+        list: (Array.isArray(n.reports) ? n.reports : [])
+          .filter((r) => !isReportWithdrawn(r))
+          .sort((a, b) => (Date.parse(text(a.created_at).replace(" ", "T")) || 0) - (Date.parse(text(b.created_at).replace(" ", "T")) || 0)),
+      }))
+      .sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+    const out = [];
+    for (const row of rows) {
+      const label = dayLabel(row.day, row.isToday ? row.day : today);
+      if (row.list.length === 0) {
+        if (row.canLog && !loading) {
+          out.push({ dateLabel: label, badge: "待更新", pending: true, logOrderId: row.orderId });
+        }
+        continue;
+      }
+      const last = row.list[row.list.length - 1];
+      const time = reportCreatedTimeLabel(last.created_at);
+      out.push({
+        id: row.orderId,
+        dateLabel: label,
+        badge: `已更新 ${row.list.length} 次`,
+        media: row.list.flatMap((r) => reportRowMedia(r)),
+        body: row.list
+          .map((r) => text(r.message))
+          .filter(Boolean)
+          .map((m) => `「${m}」`)
+          .join("\n"),
+        guestRead: row.list.every((r) => Boolean(text(r.read_at))),
+        footerTime: time ? `${time} 已傳送` : "已傳送",
+        reportCount: row.list.length,
+      });
+    }
+    return out;
+  }
   const today = localDay(new Date().toISOString());
   /* v1.13 detail.nights[]：今日那一晚自己上傳的日誌；沒有 nights 時按 created_at 判斷 */
   const nights =

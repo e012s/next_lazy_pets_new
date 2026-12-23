@@ -14,7 +14,9 @@ export function AuthToast({
   duration = 2800,
 }) {
   const onDismissRef = useRef(onDismiss);
-  onDismissRef.current = onDismiss;
+  useEffect(() => {
+    onDismissRef.current = onDismiss;
+  }, [onDismiss]);
 
   useEffect(() => {
     if (!message || duration <= 0) return undefined;
@@ -45,7 +47,9 @@ export function AuthFlashToast() {
 
   useEffect(() => {
     const flash = consumeAuthFlash();
-    if (flash) setMessage(flash);
+    if (!flash) return undefined;
+    const id = window.setTimeout(() => setMessage(flash), 0);
+    return () => window.clearTimeout(id);
   }, []);
 
   return (

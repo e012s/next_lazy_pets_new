@@ -81,6 +81,8 @@ export default function ServiceReport({
   initialPhotoUrls,
   /** 提交前的確認彈窗文案 { title, description, confirmLabel }；沒有就直接提交。 */
   confirm,
+  /** 補充說明（已完成訂單再提交）：相片／影片或留言至少一項即可。 */
+  supplement = false,
 }) {
   const [photoList, setPhotoList] = useState(() =>
     initialPhotoUrls?.length
@@ -165,6 +167,14 @@ export default function ServiceReport({
   const [previewError, setPreviewError] = useState("");
 
   function validateBeforePreview() {
+    if (supplement) {
+      if (photoList.filter((p) => p.file).length === 0 && !message.trim()) {
+        setError("請上傳照片、影片或填寫留言");
+        return false;
+      }
+      setError("");
+      return true;
+    }
     if (photos < minPhotos) {
       setError(allowVideo ? `請上載最少 ${minPhotos} 個相片／影片。` : `請上載最少 ${minPhotos} 張相片。`);
       return false;
@@ -379,7 +389,7 @@ export default function ServiceReport({
         <section>
           <label htmlFor={`report-msg-${id}`} className="text-[14px] font-bold text-[#4d5257]">
             {messageLabel}
-            <span className="ml-1 text-[12px] font-normal text-[#797979]">（必填）</span>
+            <span className="ml-1 text-[12px] font-normal text-[#797979]">{supplement ? "（選填）" : "（必填）"}</span>
           </label>
           <textarea
             id={`report-msg-${id}`}

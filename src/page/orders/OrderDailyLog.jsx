@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { InPageLoading } from "@/components/Loading";
 import { Screen } from "@/components/Screen";
 import { isReportWithdrawn, petName } from "@/services/orders";
@@ -8,11 +9,21 @@ import { RegisterDataPrompt, useNeedsRegistration } from "@/components/Registere
 import ServiceReport from "@/components/ServiceReport";
 
 /** 標題跟原版一樣：「今日日誌 · 波波寄宿」 */
+/** 返回上一頁（例如主頁「待處理」）；直接開啟（沒有上一頁）時回我的訂單 */
+function useBackOrOrders() {
+  const router = useRouter();
+  return () => {
+    if (window.history.length > 1) router.back();
+    else router.push("/orders");
+  };
+}
+
 export function OrderDailyLogScreen({ id }) {
+  const goBack = useBackOrOrders();
   const { order } = useMyOrderDetail(id);
   const name = order?.kind === "boarding" ? petName(order) : "";
   return (
-    <Screen title={name ? `今日日誌 · ${name}寄宿` : "今日日誌"} backHref="/orders" showMenu flat>
+    <Screen title={name ? `今日日誌 · ${name}寄宿` : "今日日誌"} onBack={goBack} showMenu flat>
       <OrderDailyLog id={id} />
     </Screen>
   );
@@ -36,7 +47,8 @@ export default function OrderDailyLog({ id }) {
   if (!assignment || assignment.kind !== "boarding") {
     return <p className="px-4 py-8 text-sm text-[#797979]">{error || "找不到這張寄宿訂單。"}</p>;
   }
-  const today = new Date().toISOString().slice(0, 10);
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
   const updatedToday = reports.list.some((r) => !r.withdrawn && String(r.created_at ?? "").startsWith(today));
   /* 寄宿：API detail 有 log_due 就跟它（今日日誌是否待更新），否則沿用上面的判斷 */
   const logDue = reports.detail?.log_due;

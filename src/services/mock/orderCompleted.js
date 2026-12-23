@@ -250,7 +250,13 @@ export function buildRepairCompletedPageDetail(assignment) {
   const stats = ended
     ? []
     : [
-        { label: done.payLabel ?? "你的報價", value: done.payMain ?? assignment.payMain ?? assignment.pay ?? "" },
+        {
+          label: done.payLabel ?? "你的報價",
+          value:
+            assignment.quoteMain && assignment.quoteMain !== "—"
+              ? assignment.quoteMain
+              : done.payMain ?? assignment.payMain ?? assignment.pay ?? "",
+        },
         {
           label: "發放日",
           value: done.payNote ?? payoutDateLabel(assignment.raw?.completed_date),

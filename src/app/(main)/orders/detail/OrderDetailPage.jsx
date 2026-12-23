@@ -1,18 +1,23 @@
 "use client";
 
 import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { routeParamId } from "@/services/functionService";
 import { Screen } from "@/components/Screen";
 import OrderDetailScreen from "@/pages/orders/OrderDetailScreen";
 
 function OrderDetailInner() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const backHref = searchParams.get("back") || "/find";
+  /* 返回上一頁；直接開啟（沒有上一頁）時回我的訂單 */
+  function goBack() {
+    if (window.history.length > 1) router.back();
+    else router.push("/orders");
+  }
   const orderId = routeParamId(searchParams.get("id"), null);
 
   return (
-    <Screen title="訂單詳情" backHref={backHref}>
+    <Screen title="訂單詳情" onBack={goBack}>
       <OrderDetailScreen orderId={orderId} />
     </Screen>
   );

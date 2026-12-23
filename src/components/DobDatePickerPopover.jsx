@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+
+const subscribeNoop = () => () => {};
 
 const PANEL_BODY_HEIGHT = "h-[252px]";
 const dobYearMax = new Date().getFullYear();
@@ -53,16 +55,13 @@ export function DobDatePickerPopover({ open, anchorRef, value, onChange, onClose
   const popoverRef = useRef(null);
   const yearListRef = useRef(null);
   const wasOpenRef = useRef(false);
-  const [mounted, setMounted] = useState(false);
+  /* 只在瀏覽器端為 true（需要 document 才能 createPortal），伺服器端為 false */
+  const mounted = useSyncExternalStore(subscribeNoop, () => true, () => false);
   const [pos, setPos] = useState(null);
   const today = new Date();
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth() + 1);
   const [panel, setPanel] = useState("days");
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (open && !wasOpenRef.current) {
@@ -75,10 +74,7 @@ export function DobDatePickerPopover({ open, anchorRef, value, onChange, onClose
   }, [open, value]);
 
   useLayoutEffect(() => {
-    if (!open) {
-      setPos(null);
-      return;
-    }
+    if (!open) return;
     function updatePosition() {
       const anchor = anchorRef.current;
       if (!anchor) return;

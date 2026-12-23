@@ -4,7 +4,7 @@ import { iconSrc } from "@/icons/sources";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { ServiceIcon } from "@/components/orders/ServiceIcon";
 import { navigate } from "@/library/navigation";
-import { orderDetailPath, orderReportPath } from "@/services/functionService";
+import { orderDetailPath, orderLogPath, orderReportPath, orderSupplementPath } from "@/services/functionService";
 import { useEffect, useMemo, useState } from "react";
 import { InPageLoading } from "@/components/Loading";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
@@ -112,7 +112,7 @@ function OrderCardHeading({ order, compactDone }) {
   return (
     <button
       type="button"
-      onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
+      onClick={() => navigate(orderDetailPath(order.id))}
       className="flex min-w-0 flex-1 flex-col gap-1 text-left"
     >
       {title}
@@ -219,7 +219,8 @@ export default function MyOrders() {
     const base =
       tab !== "done"
         ? orders.filter((item) => item.tab === tab)
-        : filterCompletedOrders(orders, { month: activeDoneMonth });
+        /* 月份已由 retrieve_third_party_my_orders 的 month（按 service_date）篩選，前端不再按 completed_date 月份重篩 */
+        : filterCompletedOrders(orders, {});
     return base.map((item) => applyService(item));
   }, [orders, tab, activeDoneMonth, applyService]);
   return (
@@ -290,20 +291,32 @@ export default function MyOrders() {
             )}
           <div className={actionsFullWidth ? "w-full pt-[14px]" : "grid w-full grid-cols-2 gap-[14px] pt-[14px]"}>
             {actionsFullWidth ? (
+              <>
               <button
                 type="button"
-                onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
+                onClick={() => navigate(orderDetailPath(order.id))}
                 className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
               >
                 {order.tab === "done" ? "查看訂單詳情及報告" : "查看訂單詳情"}
               </button>
+            {order.tab === "done" ? (
+              /* 已完成訂單：再提交一份補充說明（store_order_report，後端自動記為補充） */
+              <button
+                type="button"
+                onClick={() => navigate(orderSupplementPath(order.id))}
+                className="mt-[8px] inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+              >
+                補充說明
+              </button>
+            ) : null}
+              </>
             ) : (
               <>
                 <ContactGuestLink orderId={order.id} phoneNumber={order.contactPhone} className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand" />
                 {order.kind === "boarding" ? (
                   <button
                     type="button"
-                    onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
+                    onClick={() => navigate(orderLogPath(order.id))}
                     className="inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                   >
                     更新日誌
@@ -329,7 +342,7 @@ export default function MyOrders() {
           {order.tab === "today" ? (
             <button
               type="button"
-              onClick={() => navigate(orderDetailPath(order.id, { back: "/orders" }))}
+              onClick={() => navigate(orderDetailPath(order.id))}
               className="mt-[8px] inline-flex h-[44px] w-full items-center justify-center rounded-[8px] border border-[#0091b2] bg-white px-4 text-center text-[16px] font-bold leading-[21px] text-[#0091b2] transition active:bg-brand-outline-active focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
               查看訂單詳情

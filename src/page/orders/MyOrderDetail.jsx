@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { FreeMode } from "swiper/modules";
+import { Swiper, SwiperSlide } from "swiper/react";
+import "swiper/css";
 import { useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
 import { ServiceIcon } from "@/components/orders/ServiceIcon";
@@ -26,7 +29,7 @@ import {
   resolveMyOrderDetailLayout,
 } from "@/services/orders";
 import { BoardingNoticeSheet } from "@/components/orders/BoardingNoticeSheet";
-import { useMyQuote, useOrderReports, useOrderServiceLive } from "@/hooks/useOrders";
+import { completeMyOrder, useMyQuote, useOrderReports, useOrderServiceLive } from "@/hooks/useOrders";
 
 function HeaderIcon({ kind, serviceIcon }) {
   if (kind === "repair") {
@@ -184,10 +187,12 @@ function LogBadge({ tone, children }) {
 
 function DailyPhotoLog({ assignment, logHref }) {
   const { open } = usePhotoBrowser();
-  /* 只顯示一項：今日待更新，或最新一筆 */
-  const logs = (assignment.logs ?? []).slice(0, 1);
+  /* 多晚：待更新在上，已更新的晚數在下；單日：沿用每筆報告一列 */
+  const logs = assignment.logs ?? [];
   if (logs.length === 0) return null;
-  const reportCount = (assignment.logs ?? []).filter((entry) => !entry.pending).length;
+  const reportCount = (assignment.logs ?? [])
+    .filter((entry) => !entry.pending)
+    .reduce((sum, entry) => sum + (entry.reportCount ?? 1), 0);
   const sectionTitle =
     reportsSectionTitle("boarding", reportCount) || "每日相片日誌";
 
@@ -220,22 +225,30 @@ function DailyPhotoLog({ assignment, logHref }) {
               {entry.pending ? (
                 <button
                   type="button"
-                  onClick={() => navigate(logHref)}
-                  className="flex size-[72px] flex-col items-center justify-center gap-[5px] rounded-[8px] border border-[#c6ccd2] bg-white text-[12px] leading-normal text-[#797979] active:bg-[#f2f4f6] focus-visible:outline-2 focus-visible:outline-[#0091b2]"
+                  onClick={() => navigate(entry.logOrderId ? orderLogPath(entry.logOrderId) : logHref)}
+                  className="flex size-[80px] flex-col items-center justify-center gap-[5px] rounded-[8px] border border-[#c6ccd2] bg-white text-[12px] leading-normal text-[#797979] active:bg-[#f2f4f6] focus-visible:outline-2 focus-visible:outline-[#0091b2]"
                 >
                   <img src="/icons/camera_grey.svg" alt="" aria-hidden className="size-4 object-contain" />
                   影相
                 </button>
               ) : null}
               {media.length ? (
-                <div className="flex gap-2">
+                <div className="min-w-0 overflow-hidden">
+                  <Swiper
+                    modules={[FreeMode]}
+                    className="!overflow-hidden"
+                    spaceBetween={8}
+                    slidesPerView="auto"
+                    freeMode={{ enabled: true, momentumRatio: 0.4 }}
+                  >
                   {media.map((item, index) => (
+                  <SwiperSlide key={`${item.src}-${index}`} className="!h-auto !w-[80px]">
                     <button
                       key={`${item.src}-${index}`}
                       type="button"
                       onClick={() => open(sources, index)}
                       aria-label={item.type === "video" || videoRe.test(item.src ?? "") ? "播放影片" : `查看相片 ${index + 1}`}
-                      className={`relative flex size-[72px] shrink-0 overflow-hidden rounded-[8px] active:opacity-90 ${item.type === "video" ? "" : "bg-[#e6e9ee]"}`}
+                      className={`relative flex size-[80px] shrink-0 overflow-hidden rounded-[8px] active:opacity-90 ${item.type === "video" ? "" : "bg-[#e6e9ee]"}`}
                     >
                       {item.type === "video" || videoRe.test(item.src ?? "") ? (
                         <VideoThumbnail src={item.src} duration={item.duration} />
@@ -243,10 +256,12 @@ function DailyPhotoLog({ assignment, logHref }) {
                         <img src={item.src} alt="" className="size-full object-cover" />
                       )}
                     </button>
+                  </SwiperSlide>
                   ))}
+                  </Swiper>
                 </div>
               ) : null}
-              {entry.body ? <p className="text-[14px] leading-5 text-[#797979]">{entry.body}</p> : null}
+              {entry.body ? <p className="whitespace-pre-line break-words text-[14px] leading-5 text-[#797979]">{entry.body}</p> : null}
               {entry.guestRead ? (
                 <p className="text-right text-[12px] leading-normal text-[#797979]">客人已讀</p>
               ) : entry.footer ? (
@@ -257,6 +272,38 @@ function DailyPhotoLog({ assignment, logHref }) {
         })}
       </div>
     </section>
+  );
+}
+
+/** 寵物單「完成訂單」：只在 API can_complete 為 true 時顯示；成功後詳情頁轉為已完成 */
+function CompleteOrderButton({ orderId }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function complete() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    const res = await completeMyOrder(orderId);
+    if (res?.status !== true) {
+      setBusy(false);
+      setError(res?.message || "完成訂單失敗，請再試。");
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onClick={complete}
+        disabled={busy}
+        aria-busy={busy}
+        className="inline-flex h-[48px] w-full items-center justify-center rounded-[8px] bg-[#0091b2] px-4 text-[16px] font-bold text-white transition active:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        {busy ? "提交中…" : "完成訂單"}
+      </button>
+      {error ? (
+        <p role="alert" className="text-center text-[13px] text-[#d95959]">{error}</p>
+      ) : null}
+    </div>
   );
 }
 
@@ -409,6 +456,9 @@ function BoardingDetail({ assignment: base }) {
         </section>
       ) : null}
 
+      {assignment.canComplete === true && assignment.status !== "done" ? (
+        <CompleteOrderButton orderId={assignment.id} />
+      ) : null}
       <ContactFooter
         assignment={assignment}
         wrapperClassName=""

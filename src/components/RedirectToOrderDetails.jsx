@@ -12,26 +12,26 @@ function useResolvedOrderId() {
 }
 
 /** Legacy `/tasks/[id]` and `/repair/[id]` → unified order detail (static-export safe). */
-export default function RedirectToOrderDetails({ back } = {}) {
+export default function RedirectToOrderDetails() {
   return (
     <Suspense fallback={null}>
-      <RedirectToOrderDetailsInner back={back} />
+      <RedirectToOrderDetailsInner />
     </Suspense>
   );
 }
 
-function RedirectToOrderDetailsInner({ back } = {}) {
-  const { id, searchParams } = useResolvedOrderId();
+function RedirectToOrderDetailsInner() {
+  const { id } = useResolvedOrderId();
 
   useEffect(() => {
     if (!id) return;
-    navigate(orderDetailPath(id, { back: searchParams.get("back") || back }), "replace");
-  }, [id, searchParams, back]);
+    navigate(orderDetailPath(id), "replace");
+  }, [id]);
 
   return null;
 }
 
-/** Legacy `/repair/orders/[id]/report` → `/orders/_/report/?id=`. */
+/** Legacy `/repair/orders/[id]/report` → `/orders/report/?id=`. */
 export function RedirectToOrderReport() {
   return (
     <Suspense fallback={null}>
