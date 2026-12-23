@@ -45,8 +45,8 @@ export default function WalletSuccess({
           <ReceiptRow label="交易編號" value={trxno || "—"} />
         </div>
         <div className="mt-3 flex items-center justify-between border-t border-[#eef1f4] pt-[22px] pb-[13px]">
-          <span className="text-[14px] font-bold leading-[21px] text-[#4d5257]">目前餘額</span>
-          <span className="text-[28px] font-bold leading-[33px] text-brand">
+          <span className="text-[14px] font-bold leading-[20px] text-[#4d5257]">目前餘額</span>
+          <span className="text-[28px] font-bold leading-[30px] text-brand">
             {nextBalance == null ? "—" : walletMoney(nextBalance)}
           </span>
         </div>
