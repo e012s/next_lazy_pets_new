@@ -160,7 +160,6 @@ function staticIdPath(pathname, orderId, extra) {
   return qs ? `${pathname}?${qs}` : pathname;
 }
 
-/** Unified order detail URL (`/orders/detail/?id=`). */
 export function orderDetailPath(orderId) {
   return staticIdPath("/orders/detail", orderId);
 }
@@ -173,7 +172,6 @@ export function orderReportPath(orderId) {
   return staticIdPath("/orders/report", orderId);
 }
 
-/** 已完成訂單的「補充說明」：提交報告頁，以補充模式再開一份報告 */
 export function orderSupplementPath(orderId) {
   return staticIdPath("/orders/report", orderId, { supplement: 1 });
 }

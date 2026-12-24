@@ -50,7 +50,6 @@ export default function ConfirmDialog({
       }}
       onClick={(event) => {
         event.stopPropagation();
-        // 點在卡片外面（dialog 本身）＝點背景
         if (event.target === event.currentTarget && !busy) onCancel?.();
       }}
     >

@@ -168,8 +168,9 @@ export default function ServiceReport({
 
   function validateBeforePreview() {
     if (supplement) {
-      if (photoList.filter((p) => p.file).length === 0 && !message.trim()) {
-        setError("請上傳照片、影片或填寫留言");
+      /* 補充說明只填留言，不上載相片／影片 */
+      if (!message.trim()) {
+        setError("請輸入補充說明");
         return false;
       }
       setError("");
@@ -276,7 +277,7 @@ export default function ServiceReport({
         <ReportSubmitPreview
           photoSectionTitle={photoSectionTitle}
           messageLabel={messageLabel}
-          photos={photoList.filter(isViewablePhoto)}
+          photos={supplement ? [] : photoList.filter(isViewablePhoto)}
           message={message.trim()}
           confirmNote={confirm}
           submitError={previewError}
@@ -309,7 +310,8 @@ export default function ServiceReport({
           </div>
         </section>
 
-        {/* Photos */}
+        {/* Photos：補充說明只填留言，不顯示上載區 */}
+        {supplement ? null : (
         <section>
           <div className="flex items-baseline justify-between">
             <h2 className="text-[14px] font-bold text-[#4d5257]">
@@ -384,12 +386,13 @@ export default function ServiceReport({
             ) : null}
           </div>
         </section>
+        )}
 
         {/* Message */}
         <section>
           <label htmlFor={`report-msg-${id}`} className="text-[14px] font-bold text-[#4d5257]">
             {messageLabel}
-            <span className="ml-1 text-[12px] font-normal text-[#797979]">{supplement ? "（選填）" : "（必填）"}</span>
+            <span className="ml-1 text-[12px] font-normal text-[#797979]">{"（必填）"}</span>
           </label>
           <textarea
             id={`report-msg-${id}`}

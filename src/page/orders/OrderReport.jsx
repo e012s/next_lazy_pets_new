@@ -82,14 +82,13 @@ export default function OrderReport({ id }) {
     ? {
         supplement: true,
         readOnly: false,
-        photoRangeLabel: "（選填）",
         statusTitle: "已完成服務",
         ctaLabel: "提交補充說明",
-        footerHint: "相片／影片或留言至少填寫一項\n補充說明會即時發送俾客人",
+        footerHint: "補充說明會即時發送俾客人",
         successTitle: "補充說明已提交",
         successBody: "補充說明已發送俾客人。",
         /* 已完成的訂單只上傳報告（後端自動記為補充），不再呼叫完成訂單 */
-        onSubmit: (payload) => submitMyOrderReport(assignment.id, payload),
+        onSubmit: ({ message }) => submitMyOrderReport(assignment.id, { message, photos: [], videos: [] }),
         confirm: {
           title: "確定提交補充說明？",
           description: "提交後補充說明會發送俾客人。",
@@ -107,6 +106,8 @@ export default function OrderReport({ id }) {
     initialPhotoUrls: done && photos.length ? photos : undefined,
     ...(petOnly
       ? {
+          minPhotos: 1,
+          photoRangeLabel: "（1–4 個，必填）",
           ctaLabel: "提交報告",
           footerHint: "客人即時收到",
           successBody: "相片同留言已發送俾客人。",

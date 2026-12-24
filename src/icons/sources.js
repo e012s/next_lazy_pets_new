@@ -34,8 +34,6 @@ export const iconSrc = {
   "order-star": "/icons/order-detail/star.svg",
   "order-star-fill": "/icons/order-detail/star_fill.svg",
   "form-doc": "/icons/form-doc.svg",
-  "income-doc": "/icons/income/doc.svg",
-  "income-download": "/icons/income/download.svg",
   upload_ic: "/icons/upload_ic.svg",
   "form-license-upload": "/icons/form-license-upload.svg",
 };

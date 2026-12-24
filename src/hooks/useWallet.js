@@ -401,7 +401,6 @@ export function loadWallet({ force = false } = {}) {
   return request;
 }
 
-/** Next page of records (flat `current_page` / `last_page`), appended to the shared list. */
 export function loadMoreWallet() {
   const data = state.data;
   if (moreInflight) return moreInflight;
@@ -438,7 +437,6 @@ export function loadMoreWallet() {
   return request;
 }
 
-/** Update the numbers shown everywhere (e.g. from a top-up or client-token response). */
 export function applyWalletNumbers({ available, hold, balance, topUpOptions }) {
   if (!state.data) return;
   setState({
@@ -459,7 +457,6 @@ export function resetWalletCache() {
   setState(EMPTY);
 }
 
-/** Wallet state shared by every screen; fetches once the user is signed in. */
 export function useWallet({ auto = true } = {}) {
   const session = useSession();
   const authenticated = session?.authenticated === true;

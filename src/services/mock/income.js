@@ -96,7 +96,6 @@ export const incomeSummary = {
     lastPayout: "2026/10/07 · $2,864",
     notice: "每月 7 號一次過 FPS 過數上月服務酬勞，唔使自己撳提款",
 };
-export const INCOME_STATEMENT_SAMPLE_PDF = "/samples/income-statement-sample.pdf";
 
 export function getIncome(id) {
     return incomeRecords.find((record) => record.id === id);

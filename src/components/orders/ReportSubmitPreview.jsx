@@ -25,6 +25,7 @@ export function ReportSubmitPreview({
         <p className="mt-1 text-[12px] text-[#797979]">請確認以下內容會發送俾客人</p>
       </div>
 
+      {photos.length ? (
       <section>
         <h3 className="text-[14px] font-bold text-[#4d5257]">{photoSectionTitle}</h3>
         <div className="mt-[10px] grid grid-cols-4 gap-[8px]">
@@ -45,6 +46,7 @@ export function ReportSubmitPreview({
           ))}
         </div>
       </section>
+      ) : null}
 
       <section>
         <h3 className="text-[14px] font-bold text-[#4d5257]">{messageLabel}</h3>
