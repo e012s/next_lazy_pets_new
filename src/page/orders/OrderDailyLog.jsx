@@ -47,19 +47,19 @@ export default function OrderDailyLog({ id }) {
   if (!assignment || assignment.kind !== "boarding") {
     return <p className="px-4 py-8 text-sm text-[#797979]">{error || "找不到這張寄宿訂單。"}</p>;
   }
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  const updatedToday = reports.list.some((r) => !r.withdrawn && String(r.created_at ?? "").startsWith(today));
-  /* 寄宿：API detail 有 log_due 就跟它（今日日誌是否待更新），否則沿用上面的判斷 */
-  const logDue = reports.detail?.log_due;
-  const pending = logDue === true || logDue === 1 ? true : logDue === false || logDue === 0 ? false : !updatedToday;
-  const log = { pending, ...assignment.dailyLog };
   /* 寄宿：日誌要發到今日那一晚（detail.log_order_id），沒有就用本頁訂單 */
   const logOrderId = reports.detail?.log_order_id ?? assignment.id;
-  /* v1.13 detail.nights[].can_log：今日那一晚（log_order_id）是否可上傳日誌；沒有此欄位時照舊 */
+  /* v1.13 detail.nights[].can_log：目標那一晚（log_order_id）是否可上傳日誌；沒有此欄位時照舊 */
   const nights = Array.isArray(reports.detail?.nights) ? reports.detail.nights : [];
   const logNight = nights.find((n) => String(n?.order_id) === String(logOrderId));
   const canLog = logNight ? !(logNight.can_log === false || logNight.can_log === 0) : true;
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  /* 以目標那一晚實際有無未撤回報告為準，不用 log_due（log_due 只代表超時提醒） */
+  const hasLog = Array.isArray(logNight?.reports)
+    ? logNight.reports.some((r) => !isReportWithdrawn(r))
+    : reports.list.some((r) => !isReportWithdrawn(r) && String(r.created_at ?? "").startsWith(today));
+  const log = { pending: !hasLog, ...assignment.dailyLog };
   return (
     <ServiceReport
       variant="pet"
