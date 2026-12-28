@@ -100,11 +100,6 @@ export const incomeSummary = {
 export function getIncome(id) {
     return incomeRecords.find((record) => record.id === id);
 }
-export function donePayoutTotal() {
-    return incomeRecords
-        .filter((record) => record.status === "done")
-        .reduce((sum, record) => sum + record.payout, 0);
-}
 export const INCOME_TABS = [
     { id: "income", label: "收入" },
     { id: "wallet", label: "儲值金" },
@@ -115,9 +110,6 @@ export const HISTORY_FILTERS = [
     { id: "income", label: "收入" },
     { id: "wallet", label: "儲值金" },
 ];
-export function normalizeIncomeTab(value) {
-    return INCOME_TABS.some((item) => item.id === value) ? value : "income";
-}
 export function normalizeHistoryFilter(value) {
     return HISTORY_FILTERS.some((item) => item.id === value) ? value : "all";
 }

@@ -7,8 +7,6 @@ function sampleReportPhotos(count) {
 }
 
 
-export const ORDER_DETAIL_DEMO_VIDEO = "/icons/order-detail.mov";
-
 /** @typedef {{ type?: "video" | "photo"; src: string; duration?: string }} DailyLogMedia */
 
 /** @typedef {{ dateLabel: string; dateNote?: string; updateBadge?: string; body?: string; footer?: string; media?: DailyLogMedia[] }} DailyLogEntry */
@@ -16,116 +14,6 @@ export const ORDER_DETAIL_DEMO_VIDEO = "/icons/order-detail.mov";
 /** @typedef {{ title?: string; subtitle?: string; media: DailyLogMedia[] }} CompletionGallery */
 
 /** @typedef {{ headerMeta?: string; stats?: { label: string; value: string }[]; review?: { stars: number; tags?: string[]; text: string; author: string; date: string }; completionGallery?: CompletionGallery; dailyLogs?: DailyLogEntry[] }} CompletedDetailMock */
-
-export const defaultBoardingDailyLogs = [
-  {
-    dateLabel: "10月4日",
-    dateNote: "(退房日)",
-    updateBadge: "已更新 1 次",
-    media: [
-      { type: "video", src: ORDER_DETAIL_DEMO_VIDEO, duration: "0:16" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-    ],
-    body: "「退房前沖身、執好行李，波波狀態良好。」",
-    footer: "13:20 已發送 • 客人已讀",
-  },
-  {
-    dateLabel: "10月3日",
-    updateBadge: "已更新 3 次",
-    media: [
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-      { type: "video", src: ORDER_DETAIL_DEMO_VIDEO, duration: "0:16" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-    ],
-    body: "「今日散步 30 分鐘，食慾正常，午覺 2 小時。」",
-    footer: "20:45 已發送 • 客人已讀",
-  },
-  {
-    dateLabel: "10月2日",
-    dateNote: "(今日)",
-    updateBadge: "已更新 2 次",
-    media: [
-      { type: "video", src: ORDER_DETAIL_DEMO_VIDEO, duration: "0:16" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-    ],
-    footer: "21:10 已發送 • 客人已讀",
-  },
-  {
-    dateLabel: "10月1日",
-    media: [
-      { type: "video", src: ORDER_DETAIL_DEMO_VIDEO, duration: "0:16" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-    ],
-    body: "「波波到咗，初頭有啲驚，飲水食飯正常，夜晚已安頓好。」",
-    footer: "21:10 已發送 • 客人已讀",
-  },
-];
-
-export const defaultWalkDailyLogs = [
-  {
-    dateLabel: "9月6日",
-    dateNote: "(日)",
-    updateBadge: "已更新 2 次",
-    media: [
-      { type: "video", src: ORDER_DETAIL_DEMO_VIDEO, duration: "0:16" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-    ],
-    body: "「多多今日精神好，散步 45 分鐘，有飲水。」",
-    footer: "10:05 已發送 • 客人已讀",
-  },
-];
-
-export const defaultRepairCompletedDetail = {
-  headerMeta: "完工相片 4 張 • 報告已發送",
-  stats: [
-    { label: "你的報價", value: "$1,280" },
-    { label: "發放日", value: "2026/10/07" },
-  ],
-  review: {
-    stars: 5,
-    tags: ["準時", "相片報告詳細"],
-    text: "「師傅好專業，上門好準時，換機好快，解釋清楚。」",
-    author: "陳先生",
-    date: "2026/09/13",
-  },
-  completionGallery: {
-    title: "完工相片",
-    subtitle: "報告已發送",
-    media: [
-      { type: "video", src: ORDER_DETAIL_DEMO_VIDEO, duration: "0:16" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-      { type: "photo", src: "/icons/pet-boarding.svg" },
-      { type: "photo", src: "/icons/pet-groom.svg" },
-      { type: "photo", src: "/icons/pet-walk.svg" },
-    ],
-  },
-};
-
-export const boardingDetailRows = [
-  { icon: "pet", label: "寵物資料", value: "波波 • 貴婦犬 • 小型 5kg • 4歲 • 女 • 已絕育" },
-  { icon: "heart", label: "性格", value: "怕生 • 需要獨處空間" },
-  { icon: "health", label: "健康狀況", value: "每日需服用皮膚保健品一顆 (隨早餐)" },
-  { icon: "vet", label: "指定獸醫", value: "康健獸醫診所 • 9123 1231" },
-  { icon: "phone", label: "緊急聯絡人", value: "陳先生 • 9123 1231" },
-  { icon: "plus", label: "額外項目", value: "每日散步30分鐘 • 客人自行接送" },
-];
-
 
 export const walkCompletedDetail = {
   headerMeta: "8次套票 · 2026/09/06 – 09/13",
