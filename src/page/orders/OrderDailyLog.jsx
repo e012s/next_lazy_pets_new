@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { InPageLoading } from "@/components/Loading";
 import { Screen } from "@/components/Screen";
-import { isReportWithdrawn, petName } from "@/services/orders";
+import { boardingDailyLogFields, isReportWithdrawn, petName } from "@/services/orders";
 import { submitMyOrderReport, useMyOrderDetail, useOrderReports } from "@/hooks/useOrders";
 import { RegisterDataPrompt, useNeedsRegistration } from "@/components/RegisteredData";
 import ServiceReport from "@/components/ServiceReport";
@@ -55,44 +55,17 @@ export default function OrderDailyLog({ id }) {
   const canLog = logNight ? !(logNight.can_log === false || logNight.can_log === 0) : true;
   const now = new Date();
   const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  /* 以目標那一晚實際有無未撤回報告為準，不用 log_due（log_due 只代表超時提醒） */
-  const hasLog = Array.isArray(logNight?.reports)
-    ? logNight.reports.some((r) => !isReportWithdrawn(r))
-    : reports.list.some((r) => !isReportWithdrawn(r) && String(r.created_at ?? "").startsWith(today));
+  /* 今日有無未撤回日誌（created_at 為今天）；撤回的不算，不用 log_due（只代表超時提醒） */
+  const list = Array.isArray(logNight?.reports) ? logNight.reports : reports.list;
+  const hasLog = list.some((r) => !isReportWithdrawn(r) && String(r.created_at ?? "").startsWith(today));
   const log = { pending: !hasLog, ...assignment.dailyLog };
   return (
     <ServiceReport
+      dailyLog
       variant="pet"
-      id={assignment.id}
-      bannerWhen={log.bannerWhen ?? assignment.schedule}
-      statusBadge={log.statusBadge ?? "寄宿中"}
-      bannerDetail={log.bannerDetail ?? assignment.subtitle}
+      {...boardingDailyLogFields(assignment, log)}
       statusTone={log.pending === false ? "started" : "pending"}
       statusTitle={log.pending === false ? "今日已更新" : "今日未更新"}
-      statusSubtitle="請於今晚 22:00 前最少更新 1 次"
-      photoSectionTitle="上載相片／影片"
-      photoRangeLabel="（1–4 個，必填）"
-      photoHint="客人即時見到 · 影片最大 15MB"
-      photoLabels={["相片", "相片", "相片", "相片"]}
-      minPhotos={1}
-      placeholderPhotos
-      allowVideo
-      initialPhotos={log.initialPhotos ?? 0}
-      messageLabel="給客人留言"
-      messagePlaceholder="例如：今日食晒早晚餐，行咗兩次 30 分鐘。"
-      defaultMessage={log.defaultMessage ?? ""}
-      ctaLabel="發送今日日誌"
-      confirm={{ title: "確定發送今日日誌？", description: "日誌會即時發送給客人。", confirmLabel: "確定發送" }}
-      footerHint={"客人即時收到\n退房後訂單先完成，入下月 7 號結算"}
-      successTitle="日誌已發送"
-      successBody={
-        <>
-          相片同留言已發送俾客人。
-          <br />
-          退房後訂單先完成，酬勞入下月 7 號結算。
-        </>
-      }
-      backHref="/orders"
       onSubmit={(payload) =>
         canLog
           ? submitMyOrderReport(logOrderId, payload)

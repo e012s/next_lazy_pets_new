@@ -211,6 +211,18 @@ export function petReportFields(a) {
   };
 }
 
+/** 寄宿今日日誌頂部橫幅與 mock 預填（其餘文案在 ServiceReport `dailyLog`）。 */
+export function boardingDailyLogFields(assignment, log = {}) {
+  return {
+    id: assignment.id,
+    bannerWhen: log.bannerWhen ?? assignment.schedule,
+    statusBadge: log.statusBadge ?? "寄宿中",
+    bannerDetail: log.bannerDetail ?? assignment.subtitle,
+    initialPhotos: log.initialPhotos ?? 0,
+    defaultMessage: log.defaultMessage ?? "",
+  };
+}
+
 export function repairReportFields(o) {
   const m = (o.schedule ?? "").match(
     /(\d{4})\/(\d{2})\/(\d{2}).*?(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})/,

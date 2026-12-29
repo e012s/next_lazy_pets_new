@@ -28,7 +28,6 @@ async function reportAndComplete(orderId, payload, logsComplete) {
   return completeMyOrder(orderId);
 }
 
-/** 標題跟原版一樣：「今日服務 ・ 豆豆散步」／「今日服務 ・ 冷氣維修」 */
 /** 返回上一頁；直接開啟（沒有上一頁）時回我的訂單 */
 function useBackOrOrders() {
   const router = useRouter();
@@ -74,7 +73,7 @@ export default function OrderReport({ id }) {
   }
 
   const assignment = applyService(order);
-  /* 方案 1：寵物單提交報告只上傳，不自動完成；完成由詳情頁「完成訂單」按鈕處理。維修單照舊提交後完成 */
+  /* 寵物單提交報告只上傳，不自動完成；完成由詳情頁「完成訂單」按鈕處理。維修單照舊提交後完成 */
   const petOnly = assignment.kind !== "repair";
   /* 只讀檢視：相片 + 影片（API reports[].photos[]、videos[]），影片以網址副檔名辨識 */
   const photos = reports.list.flatMap((r) => reportRowMedia(r).map((m) => m.src));
@@ -97,7 +96,7 @@ export default function OrderReport({ id }) {
       }
     : {
     onSubmit: (payload) =>
-      /* v1.13 訂單詳情 can_report：已指派給自己時為 true；沒有此欄位時照舊 */
+      /* 訂單詳情 can_report：已指派給自己時為 true；沒有此欄位時照舊 */
       assignment.canReport === false
         ? Promise.resolve({ status: false, message: "此訂單暫時不能提交報告。" })
         : petOnly

@@ -165,7 +165,12 @@ export function RepairQuoteBottomSheet() {
     }
     if (quoteJob) {
       patchSheet({ error: "", submitting: true });
-      const res = await third_party_submit_quote(quoteBody(quoteJob.firstOrderId, typed));
+      let res;
+      try {
+        res = await third_party_submit_quote(quoteBody(quoteJob.firstOrderId, typed));
+      } catch {
+        res = null;
+      }
       if (res?.status !== true) {
         const message = res?.message || "提交報價失敗";
         patchSheet(
@@ -257,6 +262,7 @@ export function RepairQuoteBottomSheet() {
           }
           confirmLabel="確定提交"
           busy={submitting}
+          busyLabel="提交中…"
           onCancel={() => setConfirmOpen(false)}
           onConfirm={async () => {
             await submit(true);

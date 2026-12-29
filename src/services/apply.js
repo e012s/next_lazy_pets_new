@@ -550,10 +550,10 @@ export function applyBasicFieldsFromSession(session, global) {
     name: profile?.name ?? "",
     phone: localPhone.length === 8 ? formatPhoneDisplay(localPhone) : "",
     dob: formatDateBirthForForm(profile?.date_birth ?? ""),
-    company:
-      profile?.company_name != null ? String(profile.company_name).trim() : "",
+    company: String(
+      profile?.application?.company_name ?? profile?.company_name ?? "",
+    ).trim(),
     region: regionsFromProfile(profile, global),
-    /* v1.13：申請中的地址優先，否則用 user.address */
     address: String(
       profile?.application?.address ?? profile?.address ?? "",
     ).trim(),
@@ -777,7 +777,6 @@ function itemLabel(item) {
   return typeof item === "string" ? item : String(item?.content ?? "").trim();
 }
 
-/** 新格式 `skill`：`[{"service":1,"content":[{"title","content"},…]}]` */
 export function buildRepairSkillJson(serviceGroups, selectedServices) {
   const picked = new Set(selectedServices);
   const content = [];
@@ -815,7 +814,6 @@ export function buildPetSkillJson(catalog, form) {
   return JSON.stringify([{ service: 2, content }]);
 }
 
-/** v1.13：選中的技能項有 is_need_address 時，address 必填 */
 export function petSelectionNeedsAddress(catalog, form) {
   if (!catalog) return false;
   const { visitGroup, boardingGroup, sizeGroup, capGroup, boardingService } =
@@ -1250,6 +1248,9 @@ async function appendApplyBasicFields(formData, session, form) {
     formData.append("address", form.address.trim());
   }
   const sendBasic = shouldSendApplyBasicFields(session);
+  if (form.company?.trim()) {
+    formData.append("company_name", form.company.trim());
+  }
   if (!sendBasic) {
     if (form.profileFile instanceof File) {
       await appendProfileImageField(formData, form, { required: true });
@@ -1258,9 +1259,6 @@ async function appendApplyBasicFields(formData, session, form) {
   }
 
   formData.append("name", form.name.trim());
-  if (form.company?.trim()) {
-    formData.append("company_name", form.company.trim());
-  }
   const dob = dobToApiDate(form.dob);
   if (dob) formData.append("date_birth", dob);
   appendServiceAreas(formData, form.region);

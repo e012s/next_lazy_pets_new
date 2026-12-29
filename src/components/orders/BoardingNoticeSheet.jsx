@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { iconSrc } from "@/icons/sources";
 import { useLockBodyScroll } from "@/hooks/useUi";
 import { openGuestWhatsApp } from "@/hooks/useOrders";
+import { FullPageLoading } from "@/components/Loading";
 
 const sheetEase =
   "duration-500 ease-[cubic-bezier(0.33,1,0.68,1)] motion-reduce:transition-none motion-reduce:duration-0";
@@ -19,6 +20,7 @@ const rowIconSrc = {
  */
 export function BoardingNoticeSheet({ notice, onClose, orderId, phoneNumber }) {
   const [entered, setEntered] = useState(false);
+  const [busy, setBusy] = useState(false);
   useLockBodyScroll(true);
 
   useEffect(() => {
@@ -27,14 +29,21 @@ export function BoardingNoticeSheet({ notice, onClose, orderId, phoneNumber }) {
   }, []);
 
   async function handleAction() {
+    if (busy) return;
     if (notice.action === "contact") {
-      await openGuestWhatsApp({ orderId, phoneNumber });
+      setBusy(true);
+      try {
+        await openGuestWhatsApp({ orderId, phoneNumber });
+      } finally {
+        setBusy(false);
+      }
     }
     onClose();
   }
 
   return (
     <div className="fixed inset-0 z-50 flex justify-center">
+      {busy ? <FullPageLoading label="處理中…" /> : null}
       <button
         type="button"
         aria-label="關閉通知"

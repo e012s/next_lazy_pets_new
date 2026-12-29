@@ -3,6 +3,7 @@ import { useState } from "react";
 import { navigate } from "@/library/navigation";
 import { iconSrc } from "@/icons/sources";
 import { usePhotoBrowser } from "@/components/PhotoBrowser/PhotoBrowserProvider";
+import { FullPageLoading } from "@/components/Loading";
 import { ReportSubmitPreview } from "@/components/orders/ReportSubmitPreview";
 import { UploadVideoPreview, videoRe } from "@/components/orders/dailyLogMedia";
 
@@ -32,6 +33,53 @@ function isAllowedMedia(file, allowVideo) {
   return allowVideo && isVideoFile(file);
 }
 
+/** 寄宿「今日日誌」固定文案；`dailyLog` 時套用，呼叫端只傳訂單資料與 pending 狀態。 */
+const DAILY_LOG_PRESETS = {
+  photoSectionTitle: "上載相片／影片",
+  photoRangeLabel: "（1–4 個，必填）",
+  photoHint: "客人即時見到 · 影片最大 15MB",
+  photoLabels: ["相片", "相片", "相片", "相片"],
+  minPhotos: 1,
+  placeholderPhotos: true,
+  allowVideo: true,
+  messageLabel: "給客人留言",
+  messagePlaceholder: "例如：今日食晒早晚餐，行咗兩次 30 分鐘。",
+  statusSubtitle: "請於今晚 22:00 前最少更新 1 次",
+  ctaLabel: "發送今日日誌",
+  confirm: {
+    title: "確定發送今日日誌？",
+    description: "日誌會即時發送給客人。",
+    confirmLabel: "確定發送",
+  },
+  footerHint: "客人即時收到\n退房後訂單先完成，入下月 7 號結算",
+  successTitle: "日誌已發送",
+  backHref: "/orders",
+};
+
+/** 提交報告頁預設；日誌用 `DAILY_LOG_PRESETS`；訂單資料由 `petReportFields` / `repairReportFields` 等 spread 覆寫。 */
+const REPORT_DEFAULTS = {
+  variant: "pet",
+  photoLabels: [],
+  defaultMessage: "",
+  readOnly: false,
+  initialPhotos: 0,
+  minPhotos: MIN_PHOTOS,
+  photoRangeLabel: "（3–4 張，必填）",
+  allowVideo: false,
+  statusTone: "started",
+  placeholderPhotos: false,
+  supplement: false,
+};
+
+export function resolveServiceReportProps({ dailyLog = false, ...overrides }) {
+  return {
+    dailyLog,
+    ...REPORT_DEFAULTS,
+    ...(dailyLog ? DAILY_LOG_PRESETS : null),
+    ...overrides,
+  };
+}
+
 const SAMPLE_PHOTO = "/images/sample-image.jpg"; // mock image until real upload exists
 let photoSeq = 0;
 const newPhoto = (src = SAMPLE_PHOTO, uploaded = false, isVideo = false, file = null) => ({
@@ -42,61 +90,25 @@ const newPhoto = (src = SAMPLE_PHOTO, uploaded = false, isVideo = false, file = 
   file,
 });
 
-/**
- * Shared 提交報告 UI for both pet (寵物) and repair (維修) orders 
- * variant: "pet" |"repair" (copy comes from the normalized props).
- * Also drives the boarding 更新日誌 page via the optional props below;
- * their defaults keep the 提交報告 page unchanged.
- */
-export default function ServiceReport({
-  variant = "pet",
-  id,
-  bannerWhen,
-  statusBadge,
-  bannerDetail,
-  startedAt,
-  photoLabels = [],
-  photoHint,
-  photoSectionTitle,
-  messageLabel,
-  messagePlaceholder,
-  defaultMessage = "",
-  footerHint,
-  backHref,
-  readOnly = false,
-  initialPhotos = 0,
-  minPhotos = MIN_PHOTOS,
-  photoRangeLabel = "（3–4 張，必填）",
-  allowVideo = false,
-  statusTone = "started",
-  statusTitle,
-  statusSubtitle = "客人已收到通知",
-  ctaLabel = "完成服務並提交報告",
-  successTitle = "報告已提交",
-  successBody,
-  placeholderPhotos = false,
-  /** 真實提交：async ({ message, files }) => { status, message }；沒有就只顯示成功畫面（示範）。 */
-  onSubmit,
-  /** 已上傳的相片 URL（例如已完成訂單的報告） */
-  initialPhotoUrls,
-  /** 提交前的確認彈窗文案 { title, description, confirmLabel }；沒有就直接提交。 */
-  confirm,
-  /** 補充說明（已完成訂單再提交）：相片／影片或留言至少一項即可。 */
-  supplement = false,
-}) {
+/** Shared 提交報告 UI；文案大多由 `petReportFields` 或 `dailyLog` 預設帶入。 */
+export default function ServiceReport(props) {
+  const c = resolveServiceReportProps(props);
   const [photoList, setPhotoList] = useState(() =>
-    initialPhotoUrls?.length
-      ? initialPhotoUrls.map((src) => newPhoto(src, true, videoRe.test(String(src))))
-      : Array.from({ length: readOnly ? Math.max(initialPhotos, minPhotos) : initialPhotos }, () => newPhoto()),
+    c.initialPhotoUrls?.length
+      ? c.initialPhotoUrls.map((src) => newPhoto(src, true, videoRe.test(String(src))))
+      : Array.from(
+          { length: c.readOnly ? Math.max(c.initialPhotos, c.minPhotos) : c.initialPhotos },
+          () => newPhoto(),
+        ),
   );
   const photos = photoList.length;
-  const [message, setMessage] = useState(defaultMessage);
+  const [message, setMessage] = useState(c.defaultMessage);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const { open: openPhotoBrowser } = usePhotoBrowser();
 
   function isViewablePhoto(photo) {
-    if (placeholderPhotos && !photo.uploaded) return false;
+    if (c.placeholderPhotos && !photo.uploaded) return false;
     if (!photo.src || photo.src === SAMPLE_PHOTO) return false;
     return true;
   }
@@ -117,9 +129,9 @@ export default function ServiceReport({
   }
 
   function addPhotos(event) {
-    const picked = Array.from(event.target.files ?? []).filter((f) => isAllowedMedia(f, allowVideo));
+    const picked = Array.from(event.target.files ?? []).filter((f) => isAllowedMedia(f, c.allowVideo));
     event.target.value = ""; // allow picking the same file again
-    if (readOnly || picked.length === 0) return;
+    if (c.readOnly || picked.length === 0) return;
     const oversized = picked.filter((f) => isVideoFile(f) && f.size > MAX_VIDEO_BYTES);
     const files = picked.filter((f) => !(isVideoFile(f) && f.size > MAX_VIDEO_BYTES));
     if (oversized.length) {
@@ -154,7 +166,7 @@ export default function ServiceReport({
   }
 
   function removePhoto(key) {
-    if (readOnly || sent) return;
+    if (c.readOnly || sent) return;
     setPhotoList((list) => {
       const target = list.find((p) => p.key === key);
       if (target?.uploaded) URL.revokeObjectURL(target.src);
@@ -167,7 +179,7 @@ export default function ServiceReport({
   const [previewError, setPreviewError] = useState("");
 
   function validateBeforePreview() {
-    if (supplement) {
+    if (c.supplement) {
       /* 補充說明只填留言，不上載相片／影片 */
       if (!message.trim()) {
         setError("請輸入補充說明");
@@ -176,17 +188,21 @@ export default function ServiceReport({
       setError("");
       return true;
     }
-    if (photos < minPhotos) {
-      setError(allowVideo ? `請上載最少 ${minPhotos} 個相片／影片。` : `請上載最少 ${minPhotos} 張相片。`);
+    if (photos < c.minPhotos) {
+      setError(
+        c.allowVideo ? `請上載最少 ${c.minPhotos} 個相片／影片。` : `請上載最少 ${c.minPhotos} 張相片。`,
+      );
       return false;
     }
     if (!message.trim()) {
-      setError(`請填寫${messageLabel}。`);
+      setError(`請填寫${c.messageLabel}。`);
       return false;
     }
     const ready = photoList.filter(isViewablePhoto);
-    if (ready.length < minPhotos) {
-      setError(allowVideo ? `請上載最少 ${minPhotos} 個相片／影片。` : `請上載最少 ${minPhotos} 張相片。`);
+    if (ready.length < c.minPhotos) {
+      setError(
+        c.allowVideo ? `請上載最少 ${c.minPhotos} 個相片／影片。` : `請上載最少 ${c.minPhotos} 張相片。`,
+      );
       return false;
     }
     setError("");
@@ -195,8 +211,8 @@ export default function ServiceReport({
 
   function openPreview() {
     if (submitting) return;
-    if (readOnly) {
-      navigate(backHref);
+    if (c.readOnly) {
+      navigate(c.backHref);
       return;
     }
     if (!validateBeforePreview()) return;
@@ -208,15 +224,21 @@ export default function ServiceReport({
   async function executeSubmit() {
     if (submitting) return;
     setPreviewError("");
-    if (onSubmit) {
+    if (c.onSubmit) {
       setSubmitting(true);
       const uploads = photoList.filter((p) => p.file);
-      const res = await onSubmit({
-        message: message.trim(),
-        photos: uploads.filter((p) => !p.isVideo).map((p) => p.file),
-        videos: uploads.filter((p) => p.isVideo).map((p) => p.file),
-      });
-      setSubmitting(false);
+      let res;
+      try {
+        res = await c.onSubmit({
+          message: message.trim(),
+          photos: uploads.filter((p) => !p.isVideo).map((p) => p.file),
+          videos: uploads.filter((p) => p.isVideo).map((p) => p.file),
+        });
+      } catch (err) {
+        res = { status: false, message: err?.message };
+      } finally {
+        setSubmitting(false);
+      }
       if (res?.status !== true) {
         const msg = res?.message || "提交失敗，請再試。";
         setPreviewError(msg);
@@ -234,19 +256,26 @@ export default function ServiceReport({
         <span className="flex size-[64px] items-center justify-center rounded-full bg-[#0091b2]">
           <img src="/icons/check.svg" alt="" aria-hidden className="size-7 brightness-0 invert" />
         </span>
-        <h2 className="mt-4 text-[18px] font-bold text-[#4d5257]">{successTitle}</h2>
+        <h2 className="mt-4 text-[18px] font-bold text-[#4d5257]">{c.successTitle ?? "報告已提交"}</h2>
         <p className="mt-2 text-[13px] leading-5 text-[#797979]">
-          {successBody ?? (
-            <>
-              相片同{variant === "repair" ? "說明" : "留言"}已發送俾客人，訂單已完成。
-              <br />
-              酬勞會入下月 7 號結算。
-            </>
-          )}
+          {c.successBody ??
+            (c.dailyLog ? (
+              <>
+                相片同留言已發送俾客人。
+                <br />
+                退房後訂單先完成，酬勞入下月 7 號結算。
+              </>
+            ) : (
+              <>
+                相片同{c.variant === "repair" ? "說明" : "留言"}已發送俾客人，訂單已完成。
+                <br />
+                酬勞會入下月 7 號結算。
+              </>
+            ))}
         </p>
         <button
           type="button"
-          onClick={() => navigate(backHref)}
+          onClick={() => navigate(c.backHref)}
           className="mt-8 inline-flex h-[44px] w-full items-center justify-center rounded-[8px] bg-[#0091b2] text-[15px] font-bold text-white active:opacity-90"
         >
           返回訂單
@@ -255,33 +284,34 @@ export default function ServiceReport({
     );
   }
 
-  const canDelete = !readOnly && !sent;
+  const canDelete = !c.readOnly && !sent;
 
   return (
-    <div data-report-id={id} data-variant={variant}>
+    <div data-report-id={c.id} data-variant={c.variant}>
+      {submitting ? <FullPageLoading label="提交中…" /> : null}
       {/* Teal banner */}
       <section className="bg-[#0091b2] px-[15px] pb-[14px] pt-[16px] text-white">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[15px] font-bold leading-5">{bannerWhen}</p>
+          <p className="text-[15px] font-bold leading-5">{c.bannerWhen}</p>
           <span className="inline-flex h-[24px] shrink-0 items-center gap-1 rounded-full bg-white px-[10px] text-[12px] font-bold text-[#0091b2]">
-            {variant === "pet" ? (
+            {c.variant === "pet" ? (
               <img src="/icons/order-detail/clock_blue.svg" alt="" aria-hidden className="size-[14px]" />
             ) : null}
-            {statusBadge}
+            {c.statusBadge}
           </span>
         </div>
-        <p className="mt-[6px] text-[12px] font-bold leading-[18px] text-white/90">{bannerDetail}</p>
+        <p className="mt-[6px] text-[12px] font-bold leading-[18px] text-white/90">{c.bannerDetail}</p>
       </section>
 
       {showPreview ? (
         <ReportSubmitPreview
-          photoSectionTitle={photoSectionTitle}
-          messageLabel={messageLabel}
-          photos={supplement ? [] : photoList.filter(isViewablePhoto)}
+          photoSectionTitle={c.photoSectionTitle}
+          messageLabel={c.messageLabel}
+          photos={c.supplement ? [] : photoList.filter(isViewablePhoto)}
           message={message.trim()}
-          confirmNote={confirm}
+          confirmNote={c.confirm}
           submitError={previewError}
-          confirmLabel={confirm?.confirmLabel ?? "確認提交"}
+          confirmLabel={c.confirm?.confirmLabel ?? "確認提交"}
           submitting={submitting}
           onBack={() => {
             if (!submitting) setShowPreview(false);
@@ -293,7 +323,7 @@ export default function ServiceReport({
       <div className="space-y-[22px] px-[15px] pb-6 pt-[18px]">
         {/* Status card */}
         <section className="flex items-center gap-3 rounded-[8px] border border-[#c6ccd2] bg-white px-[15px] py-[14px]">
-          {statusTone === "pending" ? (
+          {c.statusTone === "pending" ? (
             <span className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[#d95959] text-[13px] font-bold leading-none text-white" aria-hidden>
               !
             </span>
@@ -304,31 +334,31 @@ export default function ServiceReport({
           )}
           <div>
             <p className="text-[14px] font-bold text-[#4d5257]">
-              {statusTitle ?? (readOnly ? "已完成服務" : `已開始服務（${startedAt}）`)}
+              {c.statusTitle ?? (c.readOnly ? "已完成服務" : `已開始服務（${c.startedAt}）`)}
             </p>
-            <p className="text-[12px] text-[#797979]">{statusSubtitle}</p>
+            <p className="text-[12px] text-[#797979]">{c.statusSubtitle ?? "客人已收到通知"}</p>
           </div>
         </section>
 
         {/* Photos：補充說明只填留言，不顯示上載區 */}
-        {supplement ? null : (
+        {c.supplement ? null : (
         <section>
           <div className="flex items-baseline justify-between">
             <h2 className="text-[14px] font-bold text-[#4d5257]">
-              {photoSectionTitle}
-              <span className="ml-1 text-[12px] font-normal text-[#797979]">{photoRangeLabel}</span>
+              {c.photoSectionTitle}
+              <span className="ml-1 text-[12px] font-normal text-[#797979]">{c.photoRangeLabel}</span>
             </h2>
             <span className="text-[12px] text-[#797979]">
               {photos} / {MAX_PHOTOS}
             </span>
           </div>
-          {photoHint ? <p className="mt-1 text-[12px] text-[#797979]">{photoHint}</p> : null}
+          {c.photoHint ? <p className="mt-1 text-[12px] text-[#797979]">{c.photoHint}</p> : null}
           <div className="mt-[10px] grid grid-cols-4 gap-[8px]">
             {photoList.map((photo, i) => {
-              const label = photoLabels[i] ?? "相片";
+              const label = c.photoLabels[i] ?? "相片";
               const viewable = isViewablePhoto(photo);
               const tileBody =
-                placeholderPhotos && !photo.uploaded ? (
+                c.placeholderPhotos && !photo.uploaded ? (
                   <span
                     role="img"
                     aria-label={label}
@@ -371,11 +401,11 @@ export default function ServiceReport({
                 </div>
               );
             })}
-            {!readOnly && photos < MAX_PHOTOS ? (
+            {!c.readOnly && photos < MAX_PHOTOS ? (
               <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-[6px] border border-[#c6ccd2] bg-white text-[12px] text-[#4d5257] active:bg-[#f2f4f6] focus-within:outline-2 focus-within:outline-[#0091b2]">
                 <input
                   type="file"
-                  accept={allowVideo ? `${MEDIA_ACCEPT_IMAGES},${MEDIA_ACCEPT_VIDEOS}` : MEDIA_ACCEPT_IMAGES}
+                  accept={c.allowVideo ? `${MEDIA_ACCEPT_IMAGES},${MEDIA_ACCEPT_VIDEOS}` : MEDIA_ACCEPT_IMAGES}
                   multiple
                   onChange={addPhotos}
                   className="sr-only"
@@ -390,17 +420,17 @@ export default function ServiceReport({
 
         {/* Message */}
         <section>
-          <label htmlFor={`report-msg-${id}`} className="text-[14px] font-bold text-[#4d5257]">
-            {messageLabel}
+          <label htmlFor={`report-msg-${c.id}`} className="text-[14px] font-bold text-[#4d5257]">
+            {c.messageLabel}
             <span className="ml-1 text-[12px] font-normal text-[#797979]">{"（必填）"}</span>
           </label>
           <textarea
-            id={`report-msg-${id}`}
+            id={`report-msg-${c.id}`}
             value={message}
-            readOnly={readOnly}
+            readOnly={c.readOnly}
             maxLength={MAX_CHARS}
             rows={4}
-            placeholder={messagePlaceholder}
+            placeholder={c.messagePlaceholder}
             onChange={(e) => {
               setError("");
               setMessage(e.target.value.slice(0, MAX_CHARS));
@@ -427,12 +457,12 @@ export default function ServiceReport({
             aria-busy={submitting}
             className={`inline-flex h-[48px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#0091b2] text-[15px] font-bold text-white active:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0091b2]`}
           >
-            {readOnly ? null : (
+            {c.readOnly ? null : (
               <img src="/icons/check.svg" alt="" aria-hidden className="size-[16px] brightness-0 invert" />
             )}
-            {readOnly ? "返回訂單" : ctaLabel}
+            {c.readOnly ? "返回訂單" : (c.ctaLabel ?? "完成服務並提交報告")}
           </button>
-          <p className="mt-3 whitespace-pre-line text-center text-[13px] text-[#797979]">{footerHint}</p>
+          <p className="mt-3 whitespace-pre-line text-center text-[13px] text-[#797979]">{c.footerHint}</p>
         </div>
       </div>
       )}

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef } from "react";
 import { useLockBodyScroll } from "@/hooks/useUi";
+import { FullPageLoading } from "@/components/Loading";
 
 /**
  * 置中確認彈窗，樣式跟 HomeScreen 的 RegisterPromptSheet。
@@ -16,6 +17,7 @@ export default function ConfirmDialog({
   confirmLabel = "確定",
   cancelLabel = "取消",
   busy = false,
+  busyLabel = "處理中…",
   onConfirm,
   onCancel,
 }) {
@@ -84,6 +86,7 @@ export default function ConfirmDialog({
           {cancelLabel}
         </button>
       </div>
+      {open && busy ? <FullPageLoading label={busyLabel} /> : null}
     </dialog>
   );
 }

@@ -485,7 +485,12 @@ export default function HomeScreen() {
         onConfirm={async () => {
           if (loggingOut) return;
           setLoggingOut(true);
-          await logout();
+          try {
+            await logout();
+          } catch (err) {
+            setLoggingOut(false);
+            throw err;
+          }
           primeSessionCache({ authenticated: false });
           setRegisterOpen(false);
           navigate("/login", "replace");

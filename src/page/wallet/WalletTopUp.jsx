@@ -41,8 +41,14 @@ export default function WalletTopUp() {
     setChecking(true);
     const key = promoCode + "|" + amount;
     setPromoKey(key);
-    const res = await third_party_wallet_check_promo_code({ amount, promo_code: promoCode });
-    setChecking(false);
+    let res;
+    try {
+      res = await third_party_wallet_check_promo_code({ amount, promo_code: promoCode });
+    } catch {
+      res = null;
+    } finally {
+      setChecking(false);
+    }
     
     setPromo(
       res?.status === true && res.data
@@ -77,7 +83,7 @@ export default function WalletTopUp() {
         <div className="mt-2 flex gap-2">
           <input className="h-11 w-full rounded-xl border border-line bg-white px-3 text-field font-normal text-foreground outline-none placeholder:text-placeholder focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/15" value={code} onChange={(event) => setCode(event.target.value)} aria-label="優惠碼" />
           <button type="button" onClick={applyCode} disabled={checking} aria-busy={checking} className="h-11 shrink-0 rounded-xl bg-[#0091b2] px-4 text-sm font-medium text-white disabled:opacity-60">
-            使用
+            {checking ? "處理中…" : "使用"}
           </button>
         </div>
         {promoShown && !promo.ok ? (

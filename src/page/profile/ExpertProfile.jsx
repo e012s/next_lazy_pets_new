@@ -184,7 +184,12 @@ export default function ExpertProfile() {
   async function handleLogout() {
     if (loggingOut) return;
     setLoggingOut(true);
-    await logout();
+    try {
+      await logout();
+    } catch (err) {
+      setLoggingOut(false);
+      throw err;
+    }
     primeSessionCache({ authenticated: false });
     navigate("/login", "replace");
   }

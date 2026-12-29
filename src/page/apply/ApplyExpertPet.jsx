@@ -676,6 +676,7 @@ export default function ApplyExpertPet() {
         description="提交後將送交審核。"
         confirmLabel="確定提交"
         busy={submitting}
+        busyLabel="提交中…"
         onCancel={() => setConfirmOpen(false)}
         onConfirm={async () => {
           await submit(true);

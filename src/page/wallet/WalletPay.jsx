@@ -16,6 +16,7 @@ import { navigate } from "@/library/navigation";
 import { RegisteredData, useNeedsRegistration } from "@/components/RegisteredData";
 import { AddCreditCardSheet } from "./AddCreditCardSheet";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import { FullPageLoading } from "@/components/Loading";
 import { third_party_update_payment_method } from "@/actions/Authenticate";
 import appConfig from "../../../appconfig.json";
 
@@ -113,12 +114,22 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
     if (lockRef.current) return;
     lockRef.current = true;
     setSubmitting(true);
-    const res = await thirdPartyWalletTopUp({
-      amount,
-      paymentMethodNonce: freeByPromo || picked?.cardId ? undefined : picked?.nonce,
-      braintreePaymentId: freeByPromo ? undefined : picked?.cardId,
-      promoCode: promo?.code,
-    });
+    let res;
+    try {
+      res = await thirdPartyWalletTopUp({
+        amount,
+        paymentMethodNonce: freeByPromo || picked?.cardId ? undefined : picked?.nonce,
+        braintreePaymentId: freeByPromo ? undefined : picked?.cardId,
+        promoCode: promo?.code,
+      });
+    } catch {
+      res = { ok: false, message: "增值失敗，請稍後再試。" };
+    } finally {
+      if (!res?.ok) {
+        lockRef.current = false;
+        setSubmitting(false);
+      }
+    }
     if (!res.ok) {
       lockRef.current = false;
       setSubmitting(false);
@@ -155,17 +166,22 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
     if (!enableCardManagement || cardBusy) return;
     setCardBusy(true);
     setCardError("");
-    const res = await third_party_update_payment_method(
-      deleteCard ? { card_id: cardId, is_delete_card: 1 } : { card_id: cardId, card_status: 1 },
-    );
-    if (res?.status === true) {
-      setSavedCards(sortCards(Array.isArray(res.data?.cards) ? res.data.cards : []));
-      if (deleteCard && selectedMethod === "saved-" + cardId) setMethod("");
-    } else {
-      setCardError(res?.message || "更新失敗");
+    try {
+      const res = await third_party_update_payment_method(
+        deleteCard ? { card_id: cardId, is_delete_card: 1 } : { card_id: cardId, card_status: 1 },
+      );
+      if (res?.status === true) {
+        setSavedCards(sortCards(Array.isArray(res.data?.cards) ? res.data.cards : []));
+        if (deleteCard && selectedMethod === "saved-" + cardId) setMethod("");
+      } else {
+        setCardError(res?.message || "更新失敗");
+      }
+    } catch {
+      setCardError("更新失敗");
+    } finally {
+      setCardBusy(false);
+      setDeleteCardId(null);
     }
-    setCardBusy(false);
-    setDeleteCardId(null);
   }
 
   function handleCardAdded(next) {
@@ -183,6 +199,8 @@ export default function WalletPay({ amount = 300, bonus = 0 }) {
 
   return (
     <div className="flex min-h-[calc(100dvh-3.5rem)] flex-col bg-[#f9fafc]">
+      {submitting ? <FullPageLoading label="提交中…" /> : null}
+      {cardBusy && deleteCardId == null ? <FullPageLoading label="處理中…" /> : null}
       <div className="flex-1 px-5 py-4">
         <RegisteredData afterRegistered="即可增值儲值金。">
           <section className="rounded-xl border border-[#c8cbcf] bg-white px-4 py-4 flex flex-col gap-2">

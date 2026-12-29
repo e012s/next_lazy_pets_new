@@ -384,16 +384,8 @@ export async function submitMyOrderReport(orderId, { message = "", photos = [], 
     res = await third_party_store_order_report(body);
   }
   if (res?.status === true && res.data?.report) {
-    const cached = state.reports[id];
-    if (cached && !cached.loading && !cached.error) {
-      /* 已載入過完整列表：直接加上新報告 */
-      setState({ reports: { ...state.reports, [id]: { ...cached, list: [...cached.list, res.data.report] } } });
-    } else if (cached) {
-      /* 尚未成功載入：不留只有新報告的殘缺快取，下次進入時重新向 API 取完整列表 */
-      const reports = { ...state.reports };
-      delete reports[id];
-      setState({ reports });
-    }
+    /* 提交成功：清空報告與訂單詳情快取，下次進入重新向 API 取（nights[]、can_complete 等同一訂單群其他晚也會更新） */
+    setState({ reports: {}, details: {} });
     patchOrder(id, { report_count: (state.byId[id]?.reportCount ?? 0) + 1 });
   }
   return res;
@@ -476,8 +468,14 @@ export function useAcceptOrder() {
     if (accepting) return;
     setAccepting(true);
     setError("");
-    const res = await third_party_accept_online_order({ order_ids: orderIds });
-    setAccepting(false);
+    let res;
+    try {
+      res = await third_party_accept_online_order({ order_ids: orderIds });
+    } catch {
+      res = null;
+    } finally {
+      setAccepting(false);
+    }
     if (res?.status !== true) {
       setError(res?.message || "接單失敗");
       return;

@@ -7,6 +7,7 @@ import "swiper/css";
 import { useSearchParams } from "next/navigation";
 import { iconSrc } from "@/icons/sources";
 import { ServiceIcon } from "@/components/orders/ServiceIcon";
+import { FullPageLoading } from "@/components/Loading";
 import { getBoardingNotice } from "@/services/mock/boardingNotices";
 import { navigate } from "@/library/navigation";
 import { money, orderLogPath, orderReportPath } from "@/services/functionService";
@@ -209,27 +210,37 @@ function DailyPhotoLog({ assignment, logHref }) {
 /** 寵物單「完成訂單」：只在 API can_complete 為 true 時顯示；成功後詳情頁轉為已完成 */
 function CompleteOrderButton({ orderId }) {
   const [busy, setBusy] = useState(false);
+  const [completed, setCompleted] = useState(false);
   const [error, setError] = useState("");
   async function complete() {
-    if (busy) return;
+    if (busy || completed) return;
     setBusy(true);
     setError("");
-    const res = await completeMyOrder(orderId);
-    if (res?.status !== true) {
+    let res = null;
+    try {
+      res = await completeMyOrder(orderId);
+    } catch {
+      res = null;
+    } finally {
       setBusy(false);
+    }
+    if (res?.status === true) {
+      setCompleted(true);
+    } else {
       setError(res?.message || "完成訂單失敗，請再試。");
     }
   }
   return (
     <div className="flex flex-col gap-2">
+      {busy ? <FullPageLoading label="提交中…" /> : null}
       <button
         type="button"
         onClick={complete}
-        disabled={busy}
+        disabled={busy || completed}
         aria-busy={busy}
         className="inline-flex h-[48px] w-full items-center justify-center rounded-[8px] bg-[#0091b2] px-4 text-[16px] font-bold text-white transition active:opacity-90 disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
-        {busy ? "提交中…" : "完成訂單"}
+        {busy || completed ? "提交中…" : "完成訂單"}
       </button>
       {error ? (
         <p role="alert" className="text-center text-[13px] text-[#d95959]">{error}</p>

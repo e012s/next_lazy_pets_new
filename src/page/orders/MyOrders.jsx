@@ -205,8 +205,14 @@ export default function MyOrders() {
     }
     setStarting(orderId);
     setActionError("");
-    const res = await startService(orderId);
-    setStarting("");
+    let res;
+    try {
+      res = await startService(orderId);
+    } catch {
+      res = null;
+    } finally {
+      setStarting("");
+    }
     if (res?.status !== true) setActionError(res?.message || "開始服務失敗");
   }
   useEffect(() => {

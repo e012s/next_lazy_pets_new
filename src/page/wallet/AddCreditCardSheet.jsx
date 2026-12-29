@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { FullPageLoading } from "@/components/Loading";
 import { useLockBodyScroll } from "@/hooks/useUi";
 import { retrieveThirdPartyWallet } from "@/hooks/useWallet";
 import { third_party_create_payment_method } from "@/actions/Authenticate";
@@ -134,6 +136,7 @@ export function AddCreditCardSheet({ onClose, onAdded }) {
 
   return (
     <div className="fixed inset-0 z-50 flex justify-center">
+      {saving ? createPortal(<FullPageLoading label="提交中…" />, document.body) : null}
       <button
         type="button"
         className="absolute inset-0 bg-[#102028]/40"
