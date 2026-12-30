@@ -255,15 +255,12 @@ export async function third_party_start_online_order(form) {
   }
 }
 
-export async function third_party_store_order_report(form) {
-  const multipart = typeof FormData !== "undefined" && form instanceof FormData;
+export async function third_party_store_order_report(formData) {
   try {
-    if (multipart && isCapacitorApp() && !(await loadToken())) {
+    if (isCapacitorApp() && !(await loadToken())) {
       return { status: false, message: "未登入" };
     }
-    const res = multipart
-      ? await apiMedia.post("third_party_store_order_report", form)
-      : await api.post("third_party_store_order_report", form);
+    const res = await apiMedia.post("third_party_store_order_report", formData);
     return res.data;
   } catch (error) {
     return fail(error, "上傳報告失敗");
