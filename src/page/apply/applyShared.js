@@ -18,7 +18,6 @@ function useApplyThirdPartySkills(serviceId) {
   const [services, setServices] = useState(null);
   const [error, setError] = useState(null);
 
-  /** Each form mounts with one fixed `serviceId` (pet ↔ repair remounts), so no reset needed. */
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -40,7 +39,6 @@ function useApplyThirdPartySkills(serviceId) {
   return { ready: services !== null, services, error };
 }
 
-/** 已申請中／已啟用 → 摘要頁；`?edit=1` 則留在表單（預填資料）。 */
 function useRedirectIfServiceAlreadyApplied(
   serviceId,
   { allowEdit = false } = {},
