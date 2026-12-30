@@ -329,15 +329,6 @@ export async function startMyOrder(orderId) {
   return res;
 }
 
-function fileToDataUrl(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsDataURL(file);
-  });
-}
-
 const MAX_REPORT_VIDEOS = 3;
 
 function safeFileName(file, fallback) {
@@ -352,37 +343,24 @@ function safeFileName(file, fallback) {
 export async function submitMyOrderReport(orderId, { message = "", photos = [], videos = [], files = [] }) {
   const id = String(orderId);
   const msg = message.trim();
-  let imageFiles = photos?.length ? photos : files;
-  let videoFiles = videos ?? [];
+  const imageFiles = photos?.length ? photos : files;
+  const videoFiles = videos ?? [];
 
   if (videoFiles.length > MAX_REPORT_VIDEOS) {
     return { status: false, message: `最多上載 ${MAX_REPORT_VIDEOS} 段影片。` };
   }
 
-  let res;
-  if (imageFiles.length > 0 || videoFiles.length > 0) {
-    const formData = new FormData();
-    formData.append("order_id", id);
-    if (msg) formData.append("message", msg);
-    for (const file of imageFiles) {
-      formData.append("photos[]", file, safeFileName(file, "photo.jpg"));
-    }
-    for (const file of videoFiles) {
-      formData.append("videos[]", file, safeFileName(file, "video.mp4"));
-    }
-    res = await third_party_store_order_report(formData);
-  } else {
-    let encoded = [];
-    try {
-      encoded = await Promise.all(imageFiles.map(fileToDataUrl));
-    } catch {
-      return { status: false, message: "讀取相片失敗" };
-    }
-    const body = { order_id: id };
-    if (msg) body.message = msg;
-    if (encoded.length) body.photos = encoded;
-    res = await third_party_store_order_report(body);
+  /* 一律用 multipart/form-data（Next.js proxy 只接 formData；只有留言的補充說明也一樣） */
+  const formData = new FormData();
+  formData.append("order_id", id);
+  if (msg) formData.append("message", msg);
+  for (const file of imageFiles) {
+    formData.append("photos[]", file, safeFileName(file, "photo.jpg"));
   }
+  for (const file of videoFiles) {
+    formData.append("videos[]", file, safeFileName(file, "video.mp4"));
+  }
+  const res = await third_party_store_order_report(formData);
   if (res?.status === true && res.data?.report) {
     /* 提交成功：清空報告與訂單詳情快取，下次進入重新向 API 取（nights[]、can_complete 等同一訂單群其他晚也會更新） */
     setState({ reports: {}, details: {} });
